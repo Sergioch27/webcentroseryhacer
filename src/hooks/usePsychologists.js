@@ -1,0 +1,18 @@
+import { useQuery } from '@tanstack/react-query'
+import { Api } from '../lib/api'
+
+export function usePsychologists(filters){
+  return useQuery({
+    queryKey: ['psicologos', filters],
+    queryFn: () => Api.listPsychologists(filters).then(r => r.items),
+  })
+}
+
+export function usePsychologist(id){
+  return useQuery({
+    queryKey: ['psicologo', id],
+    queryFn: () => Api.getPsychologist(id),
+    enabled: !!id,
+  })
+}
+

@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Paleta de marca */
+    --brand: 19 176 185; /* #13B0B9 */
+    --brand-fg: 229 247 249;
+    --brand-muted: 186 229 233;
+    --secondary: 161 104 222; /* #A168DE */
+    --accent: 224 160 103; /* #E0A067 */
+
+    --surface: 255 255 255; /* Fondo blanco */
+    --surface-fg: 17 24 39;
+    --surface-muted: 88 102 116;
+    --surface-border: 231 235 242;
+
+    --success: 16 185 129;
+    --warning: 234 179 8;
+    --danger: 239 68 68;
+  }
+
+  html, body, #root { height: 100%; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    background-color: rgb(var(--surface));
+  }
+}
+
+@layer components {
+  .container-prose {
+    @apply max-w-3xl mx-auto leading-relaxed text-[15px] text-surface-muted;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+  .btn-brand { @apply btn bg-brand text-white shadow-md hover:bg-brand/90 focus:ring-brand; }
+  .btn-outline { @apply btn border border-surface-border text-surface hover:bg-brand/5 hover:border-brand; }
+  .card { @apply bg-white rounded-lg border border-surface-border shadow-sm; }
+  .input { @apply w-full rounded-md border border-surface-border bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand; }
+  .label { @apply text-sm text-surface-muted mb-1; }
+  .badge { @apply inline-flex items-center rounded-full border border-surface-border bg-brand/5 text-brand px-2.5 py-0.5 text-xs; }
+}
