@@ -1,7 +1,8 @@
 import { createPatientApi } from './patientApi'
 
 const baseURL = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
-const patientApi = createPatientApi(import.meta.env.VITE_PATIENT_API_BASE || '')
+const patientBaseURL = (import.meta.env.VITE_PATIENT_API_BASE || '').replace(/\/$/, '')
+const patientApi = createPatientApi(patientBaseURL)
 
 async function http(path, options = {}){
   if (!baseURL) {
@@ -50,7 +51,15 @@ export const Api = {
     return data?.item || data
   },
   async getSlots({ psicologoUid, from, to, duration, modality }){
-    return patientApi.slots({ psicologoUid, from, to, duration, modality })
+    if (!psicologoUid) throw new Error('Identificador de profesional requerido.')
+    if (!patientBaseURL && !baseURL) {
+      throw new Error('El servicio de agenda aún no está configurado (VITE_PATIENT_API_BASE o VITE_API_BASE).')
+    }
+    if (patientBaseURL) {
+      return patientApi.slots({ psicologoUid, from, to, duration, modality })
+    }
+    const qs = buildQueryString({ from, to, duration, modality })
+    return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
   },
   async createBooking(payload){ return patientApi.create(payload) },
   async getBooking(id){ return patientApi.get(id) },
@@ -63,4 +72,3 @@ export const Api = {
     })
   }
 }
-
