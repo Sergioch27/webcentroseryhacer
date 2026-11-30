@@ -1,173 +1,46 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { collection, getDocs, query, where } from 'firebase/firestore'
 import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
 import { useBookingStore } from '../lib/store'
-import { useCreateBooking } from '../hooks/useCreateBooking'
-import { validateBooking, isEmail } from '../lib/validation'
+import { validateBooking } from '../lib/validation'
 import { showToast } from '../components/Toast'
-import { addMinutes, toPeso } from '../lib/dates'
+import { toPeso } from '../lib/dates'
 import { Api } from '../lib/api'
-import { db } from '../lib/firebase'
-import { sendBookingEmails } from '../lib/email'
-
-// Usamos proxy de Vite (`/pago-api`) para evitar CORS en dev
-const PAYMENT_ENDPOINT = '/pago-api/iniciar_pago'
-const PAYMENT_TOKEN = '1db446ec47b6f3cf4b044056ffd4a70407e6a0f3911c5dce3f7950d3d68f5960'
-const PAYMENT_CLIENT = { commerceCode: '597052985393', APIKey: 'b748fd77-cce4-483f-89c7-a7dd3c807a7b' }
-const PAYMENT_SERVICE_NAME = 'Sesion Psicoterapia Individual'
-const PAYMENT_COMERCIO = 'Josegregorio Canga'
-const PAYMENT_RUT = '25904073-6'
-const PAYMENT_CALLBACK = 'https://hook.us2.make.com/83jgm4jgpyktwfpikud7pky13d9uwvyl'
-const getPaymentSummaryUrl = () => `${location.origin}/reserva/resumen`
-
-const normalizeEmail = (email) => (email || '').trim().toLowerCase()
-
-async function fetchPacienteByEmail(email){
-  if (!db || !email) return null
-  try {
-    const q = query(collection(db, 'pacientes'), where('email', '==', email))
-    const snap = await getDocs(q)
-    const doc = snap?.docs?.[0]
-    return doc ? { id: doc.id, ...doc.data() } : null
-  } catch (err){
-    console.warn('fetchPacienteByEmail error', err)
-    return null
-  }
-}
-
-function buildFichaLink(email){
-  const base = import.meta.env.VITE_FICHA_URL || import.meta.env.VITE_FICHA_FORM_URL
-  if (base) return `${base}${base.includes('?') ? '&' : '?'}email=${encodeURIComponent(email)}`
-  return `${location.origin}/reserva/resumen?email=${encodeURIComponent(email)}`
-}
-
-async function sendFichaEmail({ to, nombre, fichaLink }){
-  const subject = 'Completa tu ficha de ingreso'
-  const saludo = nombre ? `Hola ${nombre},` : 'Hola,'
-  const body = `${saludo}\n\nPara continuar con tu atencion necesitamos que completes tu ficha de ingreso: ${fichaLink}\n\nGracias.`
-  const html = `<p>${saludo}</p><p>Para continuar con tu atencion necesitamos que completes tu ficha de ingreso:</p><p><a href="${fichaLink}">${fichaLink}</a></p><p>Gracias.</p>`
-  const webhook = import.meta.env.VITE_EMAIL_WEBHOOK || import.meta.env.VITE_EMAIL_HOOK
-
-  if (webhook){
-    try {
-      await fetch(webhook, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ to, subject, text: body, html }) })
-      return { sent: true, via: 'webhook' }
-    } catch (err){
-      console.warn('sendFichaEmail webhook error', err)
-    }
-  }
-
-  // Fallback local: guarda en localStorage para ver el email simulado
-  try {
-    const outboxRaw = localStorage.getItem('devEmailOutbox')
-    const outbox = outboxRaw ? JSON.parse(outboxRaw) : []
-    const item = { to, subject, body, fichaLink, createdAt: new Date().toISOString() }
-    outbox.push(item)
-    localStorage.setItem('devEmailOutbox', JSON.stringify(outbox))
-    console.info('DEV EMAIL (mock) guardado en devEmailOutbox', item)
-    showToast('Email de ficha generado (modo local)', 'success')
-  } catch (err){
-    console.warn('sendFichaEmail local fallback error', err)
-  }
-  return { sent: true, via: 'local' }
-}
-
-async function ensureFichaEmail(paciente){
-  const email = normalizeEmail(paciente?.email)
-  if (!isEmail(email)) return { alreadyExists: false }
-  const exists = await fetchPacienteByEmail(email)
-  if (exists) return { alreadyExists: true }
-  const fichaLink = buildFichaLink(email)
-  await sendFichaEmail({ to: email, nombre: paciente?.nombre, fichaLink })
-  return { alreadyExists: false, fichaLink }
-}
 
 export default function Reservar(){
   const { psicologoId } = useParams()
-  const { data: p } = usePsychologist(psicologoId)
+  const { data: p, isLoading, error, refetch } = usePsychologist(psicologoId)
   const navigate = useNavigate()
   const {
     psicologo, setPsicologo,
     servicio, setServicio,
     fechaHoraIso, setFechaHoraIso,
     paciente, updatePaciente,
-    reset
   } = useBookingStore()
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(() => (servicio && fechaHoraIso ? 3 : servicio ? 2 : 1))
   const [isPaying, setIsPaying] = useState(false)
-  const createBooking = useCreateBooking()
 
-  useEffect(() => { if (p) setPsicologo(p); return () => {} }, [p, setPsicologo])
+  useEffect(() => {
+    if (p) setPsicologo(p)
+  }, [p, setPsicologo])
 
-  const servicios = useMemo(() => (p?.duraciones||[]).map(d => ({ duracionMin: d.minutos, precio: d.precio, modalidad: (p.modalidades?.[0]||'online') })), [p])
-
-  const onConfirm = async () => {
-    const errors = validateBooking({ servicio, fechaHoraIso, paciente })
-    if (Object.keys(errors).length){
-      showToast(Object.values(errors)[0], 'error')
-      return
-    }
-    await ensureFichaEmail(paciente)
-    try {
-      const payload = {
-        psicologoUid: psicologo.uid,
-        pacienteNombre: paciente.nombre,
-        pacienteEmail: paciente.email,
-        pacienteTel: paciente.tel,
-        servicio: { duracionMin: servicio.duracionMin, precio: servicio.precio, modalidad: servicio.modalidad },
-        inicioIso: fechaHoraIso,
-        finIso: addMinutes(fechaHoraIso, servicio.duracionMin).toISO(),
-        timezone: 'America/Santiago',
-        estado: 'confirmada',
-        origen: 'web_public'
-      }
-      // Zoom meeting (handled ideally in backend). Here we request via proxy if enabled and modalidad online.
-      if (import.meta.env.VITE_ZOOM_ENABLED === 'true' && payload.servicio.modalidad === 'online'){
-        const zm = await Api.createZoomMeeting({ topic: `Sesion con ${psicologo.nombre}`, startIso: payload.inicioIso, durationMin: payload.servicio.duracionMin })
-        payload.meetingUrl = zm.joinUrl
-      }
-
-      // Payment gate (Transbank) - redirect and finish booking on return
-      if (import.meta.env.VITE_TBK_ENABLED === 'true'){
-        const tbPayload = {
-          modo: import.meta.env.VITE_TBK_MODO || 'PRODUCCION',
-          cliente: {
-            commerceCode: import.meta.env.VITE_TBK_COMMERCE_CODE || '',
-            APIKey: import.meta.env.VITE_TBK_API_KEY || ''
-          },
-          id: `pre_${Date.now()}`,
-          serviceName: 'Sesion Psicoterapia Individual',
-          amount: payload.servicio.precio,
-          comercio: import.meta.env.VITE_TBK_COMERCIO || '',
-          rut_comercio: import.meta.env.VITE_TBK_RUT_COMERCIO || '',
-          UrlService: `${location.origin}/pago/resultado`
-        }
-        // Persist pending booking to complete after return
-        localStorage.setItem('pendingBooking', JSON.stringify(payload))
-        const { redirectUrl } = await Api.initPayment(tbPayload)
-        location.href = redirectUrl
-        return
-      }
-
-      // No payment: create immediately
-      const res = await createBooking.mutateAsync(payload)
-      const fullBooking = {
-        ...payload,
-        id: res.reservaId,
-        reservaId: res.reservaId,
-        psicologoNombre: psicologo?.nombre || p?.nombre,
-      }
-      void sendBookingEmails({ booking: fullBooking, psicologo: psicologo || p })
-        .catch(err => console.warn('sendBookingEmails error', err))
-      reset()
-      navigate(`/confirmacion/${res.reservaId}`)
-    } catch (e){
-      showToast(e.message || 'Error al confirmar la reserva', 'error')
-    }
-  }
+  const servicios = useMemo(() => {
+    const duraciones = Array.isArray(p?.duraciones) && p.duraciones.length
+      ? p.duraciones
+      : (p?.precio_base ? [{ minutos: 50, precio: p.precio_base }] : [])
+    const modalidades = Array.isArray(p?.modalidades) && p.modalidades.length
+      ? p.modalidades
+      : ['online']
+    return modalidades.flatMap(modalidad =>
+      duraciones.map(d => ({
+        duracionMin: Number(d.minutos),
+        precio: d.precio,
+        modalidad
+      }))
+    )
+  }, [p])
 
   const goToReview = () => {
     const errors = validateBooking({ servicio, fechaHoraIso, paciente })
@@ -185,71 +58,40 @@ export default function Reservar(){
       setStep(Math.max(step, 3))
       return
     }
-    await ensureFichaEmail(paciente)
-
-    const externalId = paciente?.tel?.replace(/\D/g, '') || `pre_${Date.now()}`
-    const payload = {
-      psicologoUid: psicologo.uid,
-      pacienteNombre: paciente.nombre,
-      pacienteEmail: paciente.email,
-      pacienteTel: paciente.tel,
-      servicio: { duracionMin: servicio.duracionMin, precio: servicio.precio, modalidad: servicio.modalidad },
-      inicioIso: fechaHoraIso,
-      finIso: addMinutes(fechaHoraIso, servicio.duracionMin).toISO(),
-      timezone: 'America/Santiago',
-      estado: 'pendiente_pago',
-      origen: 'web_public'
-    }
-
-    // Persistimos para crear la reserva al volver del pago
-    localStorage.setItem('pendingBooking', JSON.stringify(payload))
-
-    // Pago directo usando el servicio pagospsicologos
-    const pagoPayload = {
-      modo: 'INTEGRACION',
-      cliente: PAYMENT_CLIENT,
-      id: externalId,
-      serviceName: PAYMENT_SERVICE_NAME,
-      amount: payload.servicio.precio,
-      comercio: PAYMENT_COMERCIO,
-      rut_comercio: PAYMENT_RUT,
-      UrlService: import.meta.env.VITE_PAGO_CALLBACK || PAYMENT_CALLBACK,
-      chatUrl: getPaymentSummaryUrl()
-    }
-
     try {
       setIsPaying(true)
-      const res = await fetch(PAYMENT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-token': PAYMENT_TOKEN
-        },
-        body: JSON.stringify(pagoPayload)
-      })
-      const contentType = res.headers.get('content-type') || ''
-      if (!res.ok){
-        showToast('No se pudo iniciar el pago (Transbank)', 'error')
-        return
+      const payload = {
+        psicologoUid: psicologo.uid,
+        pacienteNombre: paciente.nombre,
+        pacienteEmail: paciente.email,
+        pacienteTel: paciente.tel,
+        servicio: { duracionMin: servicio.duracionMin, modalidad: servicio.modalidad },
+        inicioIso: fechaHoraIso,
+        booking_origin: 'centro_paciente',
       }
-      if (contentType.includes('application/json')){
-        const data = await res.json()
-        const redirectUrl = data.redirectUrl || (data.url && data.token ? `${data.url}?token_ws=${data.token}` : null) || data.url || data.redirect
-        if (redirectUrl){ location.href = redirectUrl; return }
-      }
-      const text = await res.text()
-      const match = text.match(/https?:\/\/[^\s"']+/)
-      if (match?.[0]){ location.href = match[0]; return }
-      // Fallback: continuar flujo local en modo integracion
-      location.href = `/pago/resultado?status=APROBADO&mock=1`
-    } catch (e){
-      showToast('Error de red al iniciar pago', 'error')
+      const result = await Api.createBooking(payload)
+      if (result.status === 'confirmed') { navigate(`/confirmacion/${result.reservaId}`); return }
+      if (!result.redirectUrl) throw new Error('La prerreserva venció o requiere revisión del Centro.')
+      location.assign(result.redirectUrl)
+    } catch (e) {
+      showToast(e.message || 'No se pudo iniciar el pago', 'error')
     } finally {
       setIsPaying(false)
     }
   }
 
-  if (!p) return <div className="container py-10 text-sm text-surface-muted">Cargando...</div>
+  if (isLoading) return <div className="container py-10 text-sm text-surface-muted">Cargando...</div>
+  if (error) {
+    return (
+      <div className="container py-10">
+        <div role="alert" className="card p-4 border border-red-200 bg-red-50 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>No se pudo cargar la información del profesional: {error.message || 'Error de conexión'}</div>
+          <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
+        </div>
+      </div>
+    )
+  }
+  if (!p) return <div className="container py-10 text-sm text-surface-muted">Profesional no encontrado.</div>
 
   const canPay = step >= 4
 
@@ -301,9 +143,14 @@ export default function Reservar(){
               </div>
               <div className="grid md:grid-cols-2 gap-3">
                 {servicios.map(s => {
-                  const active = servicio?.duracionMin === s.duracionMin
+                  const active = servicio?.duracionMin === s.duracionMin && servicio?.modalidad === s.modalidad
                   return (
-                    <button key={s.duracionMin} onClick={()=>{ setServicio(s); setStep(2) }} className={`p-3 rounded-lg border text-left transition shadow-sm ${active ? 'border-brand bg-brand/10 ring-1 ring-brand/30 shadow' : 'bg-white hover:border-brand hover:bg-brand/5'}`}>
+                    <button
+                      key={`${s.modalidad}-${s.duracionMin}`}
+                      type="button"
+                      onClick={()=>{ setServicio(s); setStep(2) }}
+                      className={`p-3 rounded-lg border text-left transition shadow-sm ${active ? 'border-brand bg-brand/10 ring-1 ring-brand/30 shadow' : 'bg-white hover:border-brand hover:bg-brand/5'}`}
+                    >
                       <div className="font-medium">{s.modalidad} - {s.duracionMin} min</div>
                       <div className="text-surface-muted text-sm">{toPeso(s.precio)}</div>
                     </button>
@@ -317,7 +164,7 @@ export default function Reservar(){
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white text-xs font-semibold">2</span>
                 <h3 className="font-semibold text-surface">Fecha y hora</h3>
               </div>
-              <SlotPicker psicologoUid={p.uid} value={fechaHoraIso} onChange={(v)=>{ setFechaHoraIso(v); setStep(3) }} />
+              <SlotPicker servicio={servicio} psicologoUid={p.uid} value={fechaHoraIso} onChange={(v)=>{ setFechaHoraIso(v); setStep(3) }} />
             </div>
 
             <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-sm">

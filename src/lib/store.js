@@ -7,7 +7,14 @@ export const useBookingStore = create((set, get) => ({
   fechaHoraIso: null,
   paciente: { nombre: '', email: '', tel: '', consentimiento: false },
 
-  setPsicologo: (p) => set({ psicologo: p }),
+  setPsicologo: (p) => set((state) => {
+    const prevUid = state.psicologo?.uid || state.psicologo?.id || null
+    const nextUid = p?.uid || p?.id || null
+    if (prevUid && nextUid && prevUid !== nextUid) {
+      return { psicologo: p, servicio: null, fechaHoraIso: null }
+    }
+    return { psicologo: p }
+  }),
   setServicio: (s) => set({ servicio: s }),
   setFechaHoraIso: (iso) => set({ fechaHoraIso: iso }),
   updatePaciente: (patch) => set(state => ({ paciente: { ...state.paciente, ...patch }})),
@@ -21,4 +28,3 @@ export const useBookingStore = create((set, get) => ({
     return { psicologo, servicio, inicioIso: inicio, finIso: fin }
   }
 }))
-

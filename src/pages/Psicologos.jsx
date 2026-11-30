@@ -10,7 +10,7 @@ const COMUNAS = ['Providencia','Ñuñoa','Santiago Centro']
 export default function Psicologos(){
   const [params, setParams] = useSearchParams()
   const filters = useMemo(() => Object.fromEntries(params.entries()), [params])
-  const { data = [], isLoading } = usePsychologists(filters)
+  const { data = [], isLoading, error, refetch } = usePsychologists(filters)
 
   const update = (k,v) => {
     const next = new URLSearchParams(params)
@@ -52,6 +52,15 @@ export default function Psicologos(){
         </aside>
         <section>
           {isLoading && <div className="text-sm text-surface-muted">Cargando…</div>}
+          {error && !isLoading && (
+            <div role="alert" className="card p-4 border border-red-200 bg-red-50 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div>No se pudo cargar el listado de psicólogos: {error.message || 'Error de conexión'}</div>
+              <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
+            </div>
+          )}
+          {!isLoading && !error && data.length === 0 && (
+            <div className="text-sm text-surface-muted">No se encontraron profesionales con los filtros seleccionados.</div>
+          )}
           <div className="grid md:grid-cols-2 gap-4">
             {data.map(p => <PsychCard key={p.id} p={p} />)}
           </div>
@@ -60,4 +69,3 @@ export default function Psicologos(){
     </div>
   )
 }
-

@@ -3,10 +3,14 @@ import { DateTime } from 'luxon'
 import { useSlots } from '../hooks/useSlots'
 import { TZ, getNextTwoWeeks, formatDate, formatTime } from '../lib/dates'
 
-export default function ScheduleGrid({ psicologoUid, onSelect }){
-  const initial = getNextTwoWeeks()
+export default function ScheduleGrid({ psicologoUid, duration, modality, onSelect }){
+  const initial = useMemo(() => getNextTwoWeeks(), [])
   const [range] = useState(initial)
-  const { data, isLoading } = useSlots(psicologoUid, range)
+  const queryParams = useMemo(
+    () => ({ ...range, duration, modality }),
+    [range, duration, modality]
+  )
+  const { data, isLoading, error } = useSlots(psicologoUid, queryParams)
   const slots = data?.slots || []
   const blockedSlots = data?.blockedSlots || []
 
@@ -34,6 +38,10 @@ export default function ScheduleGrid({ psicologoUid, onSelect }){
         <div className="text-sm text-surface-muted">Zona horaria: America/Santiago</div>
       </div>
       {isLoading && <div className="text-sm text-surface-muted">Cargando disponibilidad...</div>}
+      {error && !isLoading && <div role="alert" className="text-sm text-red-600">{error.message || 'No se pudo cargar la disponibilidad.'}</div>}
+      {!isLoading && !error && days.length === 0 && (
+        <div className="text-sm text-surface-muted">Sin horarios disponibles para las próximas 2 semanas.</div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {days.map(d => (
           <div key={d.date} className="card p-3">

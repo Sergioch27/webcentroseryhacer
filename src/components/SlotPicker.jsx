@@ -4,11 +4,11 @@ import { useSlots } from '../hooks/useSlots'
 import { formatDate, formatTime, TZ } from '../lib/dates'
 import MonthCalendar from './MonthCalendar'
 
-export default function SlotPicker({ psicologoUid, value, onChange }){
+export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
   const today = DateTime.now().setZone(TZ).startOf('day')
   const [month, setMonth] = useState(today)
   const monthRange = useMemo(() => ({ from: month.startOf('month').toISO(), to: month.endOf('month').toISO() }), [month])
-  const { data, isLoading } = useSlots(psicologoUid, monthRange)
+  const { data, isLoading, error } = useSlots(psicologoUid, { ...monthRange, duration: servicio?.duracionMin, modality: servicio?.modalidad })
   const slots = data?.slots || []
   const blockedSlots = data?.blockedSlots || []
 
@@ -37,6 +37,7 @@ export default function SlotPicker({ psicologoUid, value, onChange }){
 
   return (
     <div className="flex flex-col gap-3">
+      {error && <p role="alert" className="text-red-600 text-sm">{error.message}</p>}
       <div className="text-sm text-surface-muted">Selecciona un dia. Los dias anteriores estan deshabilitados.</div>
       <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-6">
         <div className="card p-4 bg-white/90 border border-surface-border/70 shadow-sm">

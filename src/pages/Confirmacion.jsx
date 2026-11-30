@@ -14,6 +14,8 @@ export default function Confirmacion(){
   if (error) return <div className="container py-10">{error}</div>
   if (!reserva) return <div className="container py-10 text-sm text-surface-muted">Cargando…</div>
 
+  if (reserva.status !== 'confirmed') return <div className="container py-10">La reserva aún no está confirmada. Estado: {reserva.status}</div>
+
   const desc = `Reserva con ${reserva.psicologoNombre || ''}` + (reserva.meetingUrl ? `\nEnlace Zoom: ${reserva.meetingUrl}` : '')
   const loc = reserva.servicio?.modalidad === 'presencial' ? 'Consulta' : (reserva.meetingUrl ? 'Zoom' : 'Online')
   const ics = icsFromBooking({ title: 'Consulta psicológica', description: desc, location: loc, inicioIso: reserva.inicioIso, finIso: reserva.finIso })
@@ -25,7 +27,7 @@ export default function Confirmacion(){
     <div className="container py-10">
       <div className="card p-6 max-w-2xl mx-auto">
         <h1 className="text-2xl font-semibold mb-2">¡Reserva confirmada!</h1>
-        <p className="text-surface-muted mb-6">Te enviamos un email con el detalle. Guarda el siguiente resumen.</p>
+        <p className="text-surface-muted mb-6">Guarda el siguiente resumen de tu reserva.</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="text-surface-muted">Reserva</div><div className="font-mono">{reserva.id || reservaId}</div>
           <div className="text-surface-muted">Fecha</div><div>{formatDate(reserva.inicioIso)} {formatTime(reserva.inicioIso)}</div>

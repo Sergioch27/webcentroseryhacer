@@ -5,7 +5,7 @@ import PsychCard from '../components/PsychCard'
 import { usePsychologists } from '../hooks/usePsychologists'
 
 export default function Home(){
-  const { data: psicologos, isLoading } = usePsychologists({ orden: 'rating' })
+  const { data: psicologos, isLoading, error, refetch } = usePsychologists({ orden: 'rating' })
   const featured = (psicologos || []).slice(0, 3)
   const bannerImages = [
     'https://www.espacioseryhacer.com/wp-content/uploads/2026/01/BOX-PENSADOS_EN_TU_COMODIDAD.jpg',
@@ -76,6 +76,11 @@ export default function Home(){
           </h2>
           {isLoading ? (
             <div className="text-sm text-surface-muted">Cargando profesionales...</div>
+          ) : error ? (
+            <div role="alert" className="card p-4 border border-red-200 bg-red-50 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>No se pudo cargar el directorio de profesionales: {error.message || 'Error de conexión'}</div>
+              <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
+            </div>
           ) : (
             <div className="grid md:grid-cols-3 gap-4">
               {featured.length === 0
