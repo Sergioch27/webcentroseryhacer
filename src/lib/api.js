@@ -4,6 +4,44 @@ const baseURL = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 const patientBaseURL = (import.meta.env.VITE_PATIENT_API_BASE || '').replace(/\/$/, '')
 const patientApi = createPatientApi(patientBaseURL)
 
+export function normalizeModalidades(raw){
+  const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+  const out = []
+  for (const entry of list){
+    const text = String(entry || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+    if (!text.trim()) continue
+    if (text.includes('ambas') || (text.includes('presencial') && text.includes('online'))){
+      if (!out.includes('presencial')) out.push('presencial')
+      if (!out.includes('online')) out.push('online')
+      continue
+    }
+    if (text.includes('presencial') && !out.includes('presencial')) out.push('presencial')
+    if (text.includes('online') && !out.includes('online')) out.push('online')
+  }
+  return out.length ? out : ['online']
+}
+
+function normalizePsychologist(p){
+  if (!p || typeof p !== 'object') return p
+  const id = p.id || p.uid
+  const duraciones = Array.isArray(p.duraciones) && p.duraciones.length
+    ? p.duraciones
+        .map(d => (typeof d === 'object' ? { minutos: Number(d.minutos) || 50, precio: Number(d.precio ?? p.precio_base ?? 0) } : { minutos: Number(d) || 50, precio: Number(p.precio_base ?? 0) }))
+        .filter(d => d.minutos > 0)
+    : (p.precio_base ? [{ minutos: 50, precio: Number(p.precio_base) }] : [{ minutos: 50, precio: 0 }])
+
+  return {
+    ...p,
+    id,
+    uid: p.uid || id,
+    modalidades: normalizeModalidades(p.modalidades),
+    duraciones,
+  }
+}
+
 async function http(path, options = {}){
   if (!baseURL) {
     throw new Error('El servicio de catálogo de profesionales aún no está configurado (VITE_API_BASE).')
@@ -49,23 +87,24 @@ function buildQueryString(params = {}){
 export const Api = {
   async listPsychologists(params = {}){
     const data = await http(`/api/public/psicologos${buildQueryString(params)}`, { method: 'GET' })
-    const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : [])
-    return { items }
+    const rawItems = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : [])
+    return { items: rawItems.map(normalizePsychologist) }
   },
   async getPsychologist(id){
     if (!id) throw new Error('Identificador de profesional requerido.')
     const data = await http(`/api/public/psicologos/${encodeURIComponent(id)}`, { method: 'GET' })
-    return data?.item || data
+    return normalizePsychologist(data?.item || data)
   },
   async getSlots({ psicologoUid, from, to, duration, modality }){
     if (!psicologoUid) throw new Error('Identificador de profesional requerido.')
     if (!patientBaseURL && !baseURL) {
       throw new Error('El servicio de agenda aún no está configurado (VITE_PATIENT_API_BASE o VITE_API_BASE).')
     }
+    const cleanModality = modality ? normalizeModalidades(modality)[0] : undefined
     if (patientBaseURL) {
-      return patientApi.slots({ psicologoUid, from, to, duration, modality })
+      return patientApi.slots({ psicologoUid, from, to, duration, modality: cleanModality })
     }
-    const qs = buildQueryString({ from, to, duration, modality })
+    const qs = buildQueryString({ from, to, duration, modality: cleanModality })
     return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
   },
   async createBooking(payload){ return patientApi.create(payload) },

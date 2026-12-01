@@ -1,24 +1,42 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  CalendarCheck,
+  Clock,
+  ShieldCheck,
+  Video,
+  Building2,
+  ArrowRight,
+  CheckCircle2,
+  HelpCircle,
+} from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import PsychCard from '../components/PsychCard'
 import { usePsychologists } from '../hooks/usePsychologists'
 
+const HERO_IMG = 'https://www.espacioseryhacer.com/wp-content/uploads/2026/01/BOX-PENSADOS_EN_TU_COMODIDAD.jpg'
+
+function CardSkeleton(){
+  return (
+    <div className="card p-5 space-y-4 animate-pulse" aria-hidden="true">
+      <div className="flex items-center gap-4">
+        <div className="h-16 w-16 rounded-2xl bg-slate-200 shrink-0" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 bg-slate-200 rounded w-3/4" />
+          <div className="h-3 bg-slate-100 rounded w-1/2" />
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <div className="h-6 w-20 rounded-full bg-slate-100" />
+        <div className="h-6 w-20 rounded-full bg-slate-100" />
+      </div>
+      <div className="h-10 bg-slate-100 rounded-xl" />
+    </div>
+  )
+}
+
 export default function Home(){
   const { data: psicologos, isLoading, error, refetch } = usePsychologists({ orden: 'rating' })
   const featured = (psicologos || []).slice(0, 3)
-  const bannerImages = [
-    'https://www.espacioseryhacer.com/wp-content/uploads/2026/01/BOX-PENSADOS_EN_TU_COMODIDAD.jpg',
-  ]
-  const [activeBanner, setActiveBanner] = useState(0)
-
-  useEffect(() => {
-    if (bannerImages.length <= 1) return undefined
-    const id = setInterval(() => {
-      setActiveBanner((idx) => (idx + 1) % bannerImages.length)
-    }, 6000)
-    return () => clearInterval(id)
-  }, [bannerImages.length])
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -28,86 +46,186 @@ export default function Home(){
     medicalSpecialty: 'Psychology',
     department: featured.map(p => ({ '@type':'Physician', name: p.nombre }))
   }
+
   return (
     <div>
-      <section className="relative overflow-hidden">
-        <div className="relative h-[360px] md:h-[440px]">
-          {bannerImages.map((src, index) => (
-            <img
-              key={`${src}-${index}`}
-              src={src}
-              alt="Consulta de psicologia"
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${index === activeBanner ? 'opacity-100' : 'opacity-0'}`}
-              loading={index === 0 ? 'eager' : 'lazy'}
-            />
-          ))}
-          <div className="container relative z-10 h-full py-12 md:py-16 flex items-center md:justify-end">
-            <div className="w-full max-w-3xl space-y-4 md:ml-auto">
-              <div className="inline-flex items-center gap-2 rounded-full bg-brand/10 text-brand px-3 py-1 text-xs font-semibold uppercase tracking-wide">
-                Agenda segura
-                <span className="h-2 w-2 rounded-full bg-secondary inline-block" />
+      {/* Hero moderno con identidad Ser y Hacer y alto contraste */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#F0FAFB] via-white to-[#F6F1FC] border-b border-surface-border">
+        <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-brand/10 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-secondary/10 blur-3xl" aria-hidden="true" />
+
+        <div className="container relative z-10 py-10 md:py-16">
+          <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-12 items-center">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white border border-brand/25 text-[#0B7A81] px-3.5 py-1.5 text-xs font-semibold shadow-sm">
+                <ShieldCheck size={15} className="text-brand" aria-hidden="true" />
+                <span>Agenda clínica en línea · Confirmación inmediata</span>
               </div>
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-surface mb-2">Encuentra a tu psicologo y reserva tu hora</h1>
-              <p className="text-surface-muted mb-4">Atencion presencial y online. Agenda simple, confirmacion inmediata y recordatorios. Zona horaria: America/Santiago.</p>
-              <div className="card p-4 shadow-lg border border-brand/20 bg-white/95 backdrop-blur" style={{ maxWidth: 'fit-content' }}>
-                <SearchBar />
+
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
+                Encuentra a tu psicólogo y reserva tu hora en minutos
+              </h1>
+
+              <p className="text-base text-surface-muted max-w-2xl leading-relaxed">
+                Atención psicológica <strong className="font-semibold text-surface-fg">presencial en boxes cómodos</strong> y <strong className="font-semibold text-surface-fg">online por videollamada</strong>. Consulta disponibilidad real en horario de Chile (<span className="font-medium">America/Santiago</span>).
+              </p>
+
+              <div className="flex flex-wrap gap-3 text-xs sm:text-sm text-surface-muted pt-1">
+                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
+                  <Building2 size={15} className="text-brand" aria-hidden="true" />
+                  Boxes equipados en Providencia
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
+                  <Video size={15} className="text-secondary" aria-hidden="true" />
+                  Sesiones online seguras
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
+                  <Clock size={15} className="text-accent" aria-hidden="true" />
+                  Sin llamadas ni esperas
+                </span>
               </div>
-              <div className="text-sm text-surface-muted">No sabes por donde empezar? <Link to="/psicologos" className="text-brand hover:underline">Ver directorio completo</Link></div>
             </div>
-          </div>
-          {bannerImages.length > 1 ? (
-            <div className="absolute bottom-4 right-6 flex gap-2" aria-hidden="true">
-              {bannerImages.map((_, index) => (
-                <span
-                  key={`dot-${index}`}
-                  className={`h-2.5 w-2.5 rounded-full ${index === activeBanner ? 'bg-brand' : 'bg-white/70'}`}
+
+            <div className="relative">
+              <div className="overflow-hidden rounded-3xl border border-white shadow-xl bg-white p-2">
+                <img
+                  src={HERO_IMG}
+                  alt="Boxes de atención psicológica de Centro Ser y Hacer"
+                  className="h-60 sm:h-72 lg:h-80 w-full object-cover rounded-2xl"
+                  loading="eager"
                 />
-              ))}
+              </div>
+              <div className="hidden sm:flex items-center gap-3 absolute -bottom-4 -left-4 bg-white rounded-2xl border border-surface-border shadow-lg px-4 py-3">
+                <div className="h-10 w-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                  <CalendarCheck size={20} aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-surface-fg">Disponibilidad en tiempo real</div>
+                  <div className="text-xs text-surface-muted">Elige modalidad, día y horario</div>
+                </div>
+              </div>
             </div>
-          ) : null}
+          </div>
+
+          {/* Buscador integrado */}
+          <div className="mt-8 lg:mt-10 card p-4 sm:p-5 bg-white shadow-lg border-brand/20">
+            <SearchBar />
+          </div>
         </div>
       </section>
 
-      <section className="bg-white border-t border-surface-border">
-        <div className="container py-12">
-          <h2 className="text-xl font-semibold mb-4 text-surface flex items-center gap-2">
-            <span className="inline-block h-2 w-8 rounded-full bg-secondary" aria-hidden="true" />
-            Psicologos destacados
-          </h2>
-          {isLoading ? (
-            <div className="text-sm text-surface-muted">Cargando profesionales...</div>
-          ) : error ? (
-            <div role="alert" className="card p-4 border border-red-200 bg-red-50 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>No se pudo cargar el directorio de profesionales: {error.message || 'Error de conexión'}</div>
-              <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-3 gap-4">
-              {featured.length === 0
-                ? <div className="text-sm text-surface-muted">Pronto veras aqui a los profesionales con agenda disponible.</div>
-                : featured.map(p => <PsychCard key={p.id} p={p} />)}
-            </div>
-          )}
+      {/* Profesionales destacados */}
+      <section className="container py-14">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0E8C94]">Equipo clínico</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-surface-fg mt-1">
+              Psicólogos disponibles
+            </h2>
+          </div>
+          <Link to="/psicologos" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E8C94] hover:underline">
+            <span>Ver directorio completo</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+        ) : error ? (
+          <div role="alert" className="card p-5 border-red-200 bg-red-50 text-sm text-red-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>No se pudo cargar el directorio de profesionales: {error.message || 'Error de conexión'}</div>
+            <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {featured.length === 0 ? (
+              <div className="card p-8 col-span-full text-center text-sm text-surface-muted">
+                Pronto verás aquí a los profesionales con agenda disponible.
+              </div>
+            ) : (
+              featured.map(p => <PsychCard key={p.id} p={p} />)
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Cómo funciona en 3 pasos */}
+      <section className="bg-white border-y border-surface-border">
+        <div className="container py-14">
+          <div className="max-w-2xl mb-8">
+            <span className="text-xs font-bold uppercase tracking-wider text-secondary">Proceso simple</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-surface-fg mt-1">¿Cómo reservar tu consulta?</h2>
+          </div>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                step: '1',
+                color: 'bg-brand/10 text-[#0B7A81]',
+                title: 'Elige tu psicólogo',
+                desc: 'Revisa su enfoque terapéutico, especialidades, modalidad (presencial u online) y valor por sesión.'
+              },
+              {
+                step: '2',
+                color: 'bg-secondary/10 text-[#6F3FB0]',
+                title: 'Selecciona día y hora',
+                desc: 'Consulta los bloques horarios reales disponibles para las próximas semanas en un calendario claro.'
+              },
+              {
+                step: '3',
+                color: 'bg-accent/15 text-[#9A5B25]',
+                title: 'Confirma tu reserva',
+                desc: 'Completa tus datos de contacto, realiza el pago seguro y recibe tu comprobante por correo.'
+              }
+            ].map(item => (
+              <div key={item.step} className="card p-6 bg-[#FAFDFD] border-surface-border/70 space-y-3">
+                <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl font-bold text-sm ${item.color}`}>
+                  {item.step}
+                </span>
+                <h3 className="text-base font-bold text-surface-fg">{item.title}</h3>
+                <p className="text-sm text-surface-muted leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="container py-12">
-        <h2 className="text-xl font-semibold mb-4 text-surface flex items-center gap-2">
-          <span className="inline-block h-2 w-8 rounded-full bg-accent" aria-hidden="true" />
-          Preguntas frecuentes
-        </h2>
-        <div className="grid md:grid-cols-3 gap-4 text-sm text-surface-muted">
-          <div className="card p-4">
-            <div className="font-medium text-surface mb-2">Como reservo?</div>
-            <p>Busca un profesional, elige un horario disponible y confirma tus datos. Recibiras un email de confirmacion.</p>
+      {/* Preguntas frecuentes */}
+      <section className="container py-14">
+        <div className="flex items-center gap-2 mb-6">
+          <HelpCircle size={20} className="text-brand" aria-hidden="true" />
+          <h2 className="text-2xl font-bold text-surface-fg">Preguntas frecuentes</h2>
+        </div>
+        <div className="grid md:grid-cols-3 gap-5 text-sm">
+          <div className="card p-5 space-y-2">
+            <div className="font-bold text-surface-fg flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-brand shrink-0" aria-hidden="true" />
+              ¿Es presencial u online?
+            </div>
+            <p className="text-surface-muted leading-relaxed">
+              Contamos con ambas modalidades. Al elegir tu profesional podrás alternar entre atención presencial en box o videollamada online.
+            </p>
           </div>
-          <div className="card p-4">
-            <div className="font-medium text-surface mb-2">Es online o presencial?</div>
-            <p>Ambas modalidades. Cada psicologo indica sus modalidades y comunas de atencion.</p>
+          <div className="card p-5 space-y-2">
+            <div className="font-bold text-surface-fg flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-secondary shrink-0" aria-hidden="true" />
+              ¿Qué necesito para confirmar?
+            </div>
+            <p className="text-surface-muted leading-relaxed">
+              Solo tu nombre, correo electrónico y teléfono de contacto. Te enviaremos la confirmación inmediata con todos los detalles de tu cita.
+            </p>
           </div>
-          <div className="card p-4">
-            <div className="font-medium text-surface mb-2">Como cancelo?</div>
-            <p>Desde el email de confirmacion podras cancelar o reprogramar segun la politica del profesional.</p>
+          <div className="card p-5 space-y-2">
+            <div className="font-bold text-surface-fg flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-accent shrink-0" aria-hidden="true" />
+              ¿Cómo funciona la cancelación?
+            </div>
+            <p className="text-surface-muted leading-relaxed">
+              Puedes solicitar cancelación o reprogramación con al menos 24 horas de anticipación para evitar cobros asociados.
+            </p>
           </div>
         </div>
       </section>

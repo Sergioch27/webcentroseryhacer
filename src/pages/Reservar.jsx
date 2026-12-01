@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Building2,
+  Video,
+  Check,
+  User,
+  Mail,
+  Phone,
+  Lock,
+  ShieldCheck,
+  Clock,
+  MapPin,
+} from 'lucide-react'
 import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
@@ -8,6 +21,13 @@ import { validateBooking } from '../lib/validation'
 import { showToast } from '../components/Toast'
 import { toPeso } from '../lib/dates'
 import { Api } from '../lib/api'
+
+const STEPS = [
+  { id: 1, label: 'Servicio' },
+  { id: 2, label: 'Fecha y hora' },
+  { id: 3, label: 'Tus datos' },
+  { id: 4, label: 'Confirmar y pagar' },
+]
 
 export default function Reservar(){
   const { psicologoId } = useParams()
@@ -36,11 +56,19 @@ export default function Reservar(){
     return modalidades.flatMap(modalidad =>
       duraciones.map(d => ({
         duracionMin: Number(d.minutos),
-        precio: d.precio,
+        precio: Number(d.precio ?? p?.precio_base ?? 0),
         modalidad
       }))
     )
   }, [p])
+
+  // Si solo existe una combinación de servicio o ninguna seleccionada aún, autoselecciona la primera para agilizar el calendario
+  useEffect(() => {
+    if (!servicio && servicios.length === 1) {
+      setServicio(servicios[0])
+      setStep(prev => Math.max(prev, 2))
+    }
+  }, [servicio, servicios, setServicio])
 
   const goToReview = () => {
     const errors = validateBooking({ servicio, fechaHoraIso, paciente })
@@ -49,6 +77,7 @@ export default function Reservar(){
       return
     }
     setStep(4)
+    document.getElementById('paso-4')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   const onPayDirect = async () => {
@@ -80,140 +109,318 @@ export default function Reservar(){
     }
   }
 
-  if (isLoading) return <div className="container py-10 text-sm text-surface-muted">Cargando...</div>
+  if (isLoading) {
+    return (
+      <div className="container py-10 space-y-6 animate-pulse">
+        <div className="h-4 w-36 bg-slate-200 rounded" />
+        <div className="h-10 w-80 bg-slate-200 rounded" />
+        <div className="grid lg:grid-cols-[1fr_340px] gap-8">
+          <div className="card p-6 h-96 bg-slate-100" />
+          <div className="card p-6 h-64 bg-slate-100" />
+        </div>
+      </div>
+    )
+  }
+
   if (error) {
     return (
       <div className="container py-10">
-        <div role="alert" className="card p-4 border border-red-200 bg-red-50 text-sm text-red-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div role="alert" className="card p-5 border-red-200 bg-red-50 text-sm text-red-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>No se pudo cargar la información del profesional: {error.message || 'Error de conexión'}</div>
           <button type="button" onClick={() => refetch()} className="btn btn-outline shrink-0">Reintentar</button>
         </div>
       </div>
     )
   }
-  if (!p) return <div className="container py-10 text-sm text-surface-muted">Profesional no encontrado.</div>
 
-  const canPay = step >= 4
+  if (!p) {
+    return (
+      <div className="container py-12 text-center space-y-3">
+        <p className="text-lg font-bold text-surface-fg">Profesional no encontrado.</p>
+        <Link to="/psicologos" className="btn btn-outline">Volver al directorio</Link>
+      </div>
+    )
+  }
+
+  const stepDone = {
+    1: !!servicio,
+    2: !!fechaHoraIso,
+    3: Object.keys(validateBooking({ servicio, fechaHoraIso, paciente })).length === 0,
+    4: false,
+  }
+  const canPay = step >= 4 && stepDone[3]
 
   return (
-    <div className="relative overflow-hidden bg-slate-50">
-      <div className="pointer-events-none absolute -top-24 right-[-80px] h-64 w-64 rounded-full bg-brand/15 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute top-40 -left-24 h-72 w-72 rounded-full bg-secondary/15 blur-3xl" aria-hidden="true" />
-      <div className="container relative z-10 py-10">
-        <header className="mb-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-accent" />
-            Reserva tu sesion
-          </div>
-          <div className="mt-4 grid gap-6 md:grid-cols-[1.1fr_0.9fr]">
+    <div className="bg-[#F7FAFA] min-h-full">
+      <div className="container py-6 sm:py-10">
+        {/* Navegación de regreso */}
+        <div className="mb-4">
+          <Link to={`/psicologos/${p.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-surface-muted hover:text-[#0E8C94] transition-colors">
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Volver al perfil de {p.nombre}</span>
+          </Link>
+        </div>
+
+        {/* Cabecera y Stepper */}
+        <header className="mb-8 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl md:text-4xl font-semibold text-surface">Reservar con {p.nombre}</h1>
-              <p className="mt-2 text-sm text-surface-muted">Selecciona servicio, fecha y datos para confirmar tu sesion. Todo queda guardado y recibiras un email con el detalle.</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                {p.modalidades?.length ? <span className="rounded-full bg-brand/10 px-3 py-1 text-brand">{p.modalidades.join(', ')}</span> : null}
-                {p.comuna ? <span className="rounded-full bg-secondary/10 px-3 py-1 text-secondary">{p.comuna}</span> : null}
-                {p.idiomas?.length ? <span className="rounded-full bg-accent/10 px-3 py-1 text-accent">{p.idiomas.join(', ')}</span> : null}
-              </div>
-            </div>
-            <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-lg backdrop-blur">
-              <div className="flex items-start gap-4">
-                <img src={p.fotoUrl} alt={p.nombre} className="h-16 w-16 rounded-full object-cover ring-2 ring-white" />
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-surface">{p.enfoques?.join(', ')}</div>
-                  <div className="text-sm text-surface-muted">Especialidades: {p.especialidades?.join(', ')}</div>
-                  <div className="text-sm text-surface-muted">Modalidad: {p.modalidades?.join(', ')} | Comuna: {p.comuna}</div>
-                  {p.idiomas?.length ? <div className="text-sm text-surface-muted">Idiomas: {p.idiomas.join(', ')}</div> : null}
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-surface-muted">Desde</div>
-                  <div className="text-lg font-semibold text-surface">{toPeso(p.precio_base)}</div>
-                </div>
-              </div>
-              <p className="text-sm text-surface-muted mt-3">{p.bio}</p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-surface-fg">
+                Reserva tu hora con {p.nombre}
+              </h1>
+              <p className="text-sm text-surface-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {p.comuna && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin size={14} className="text-accent" aria-hidden="true" />
+                    {p.ubicacion || p.comuna}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={14} className="text-brand" aria-hidden="true" />
+                  Zona horaria America/Santiago
+                </span>
+              </p>
             </div>
           </div>
+
+          {/* Indicador de pasos */}
+          <nav aria-label="Progreso de reserva" className="card p-3 sm:p-4">
+            <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+              {STEPS.map(s => {
+                const isCompleted = stepDone[s.id]
+                const isCurrent = step === s.id
+                return (
+                  <li
+                    key={s.id}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition ${
+                      isCurrent
+                        ? 'bg-brand/10 text-[#0B7A81] ring-1 ring-brand/30'
+                        : isCompleted
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'text-surface-muted'
+                    }`}
+                  >
+                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold shrink-0 ${
+                      isCompleted
+                        ? 'bg-emerald-600 text-white'
+                        : isCurrent
+                          ? 'bg-brand text-white'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {isCompleted ? <Check size={13} aria-hidden="true" /> : s.id}
+                    </span>
+                    <span className="truncate">{s.label}</span>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
         </header>
 
-        <div className="grid md:grid-cols-[1fr_340px] gap-8">
-          <section className="flex flex-col gap-6">
-            <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white text-xs font-semibold">1</span>
-                <h3 className="font-semibold text-surface">Servicio</h3>
+        <div className="grid lg:grid-cols-[1fr_360px] gap-7 items-start">
+          {/* Flujo de pasos */}
+          <section className="space-y-6">
+            {/* Paso 1: Servicio */}
+            <div className="card p-5 sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${stepDone[1] ? 'bg-emerald-600 text-white' : 'bg-brand text-white'}`}>
+                  {stepDone[1] ? <Check size={16} aria-hidden="true" /> : '1'}
+                </span>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">Elige modalidad y duración</h2>
+                  <p className="text-xs text-surface-muted">Selecciona si prefieres atención presencial en box o videollamada online.</p>
+                </div>
               </div>
-              <div className="grid md:grid-cols-2 gap-3">
+
+              <div className="grid sm:grid-cols-2 gap-3">
                 {servicios.map(s => {
                   const active = servicio?.duracionMin === s.duracionMin && servicio?.modalidad === s.modalidad
+                  const isPresencial = s.modalidad === 'presencial'
                   return (
                     <button
                       key={`${s.modalidad}-${s.duracionMin}`}
                       type="button"
-                      onClick={()=>{ setServicio(s); setStep(2) }}
-                      className={`p-3 rounded-lg border text-left transition shadow-sm ${active ? 'border-brand bg-brand/10 ring-1 ring-brand/30 shadow' : 'bg-white hover:border-brand hover:bg-brand/5'}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (!active) setFechaHoraIso(null)
+                        setServicio(s)
+                        setStep(2)
+                      }}
+                      className={`p-4 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                        active
+                          ? 'border-brand bg-brand/10 ring-2 ring-brand/25 shadow-sm'
+                          : 'bg-white border-surface-border hover:border-brand/60 hover:bg-brand/5'
+                      }`}
                     >
-                      <div className="font-medium">{s.modalidad} - {s.duracionMin} min</div>
-                      <div className="text-surface-muted text-sm">{toPeso(s.precio)}</div>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          isPresencial ? 'bg-brand/15 text-[#0B7A81]' : 'bg-secondary/15 text-[#6F3FB0]'
+                        }`}>
+                          {isPresencial ? <Building2 size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-surface-fg capitalize">{s.modalidad}</div>
+                          <div className="text-xs text-surface-muted">Sesión de {s.duracionMin} minutos</div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-base font-extrabold text-surface-fg">{toPeso(s.precio)}</div>
+                        {active && <span className="text-[11px] font-semibold text-[#0B7A81]">Seleccionado</span>}
+                      </div>
                     </button>
                   )
                 })}
               </div>
             </div>
 
-            <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white text-xs font-semibold">2</span>
-                <h3 className="font-semibold text-surface">Fecha y hora</h3>
+            {/* Paso 2: Fecha y hora */}
+            <div className="card p-5 sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${stepDone[2] ? 'bg-emerald-600 text-white' : 'bg-brand text-white'}`}>
+                  {stepDone[2] ? <Check size={16} aria-hidden="true" /> : '2'}
+                </span>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">Selecciona fecha y hora</h2>
+                  <p className="text-xs text-surface-muted">Los días con horas libres aparecen destacados con un punto turquesa.</p>
+                </div>
               </div>
-              <SlotPicker servicio={servicio} psicologoUid={p.uid} value={fechaHoraIso} onChange={(v)=>{ setFechaHoraIso(v); setStep(3) }} />
+              <SlotPicker
+                servicio={servicio}
+                psicologoUid={p.uid}
+                value={fechaHoraIso}
+                onChange={(v) => { setFechaHoraIso(v); setStep(3) }}
+              />
             </div>
 
-            <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white text-xs font-semibold">3</span>
-                <h3 className="font-semibold text-surface">Datos del paciente</h3>
-              </div>
-              <div className="grid md:grid-cols-2 gap-3">
+            {/* Paso 3: Datos del paciente */}
+            <div className="card p-5 sm:p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${stepDone[3] ? 'bg-emerald-600 text-white' : 'bg-brand text-white'}`}>
+                  {stepDone[3] ? <Check size={16} aria-hidden="true" /> : '3'}
+                </span>
                 <div>
-                  <div className="label">Nombre</div>
-                  <input className="input" value={paciente.nombre} onChange={e=>updatePaciente({nombre:e.target.value})} placeholder="Tu nombre" />
-                </div>
-                <div>
-                  <div className="label">Email</div>
-                  <input className="input" value={paciente.email} onChange={e=>updatePaciente({email:e.target.value})} placeholder="tucorreo@email.cl" />
-                </div>
-                <div>
-                  <div className="label">Telefono</div>
-                  <input className="input" value={paciente.tel} onChange={e=>updatePaciente({tel:e.target.value})} placeholder="+56 9 ..." />
-                </div>
-                <div className="flex items-center gap-2 mt-6">
-                  <input id="cons" type="checkbox" checked={paciente.consentimiento} onChange={e=>updatePaciente({consentimiento:e.target.checked})} className="rounded border-surface-border" />
-                  <label htmlFor="cons" className="text-sm">Acepto las politicas de <a href="/terminos" className="text-brand hover:underline">servicio</a> y <a href="/privacidad" className="text-brand hover:underline">privacidad</a>.</label>
+                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">Datos del paciente</h2>
+                  <p className="text-xs text-surface-muted">Enviaremos la confirmación y recordatorio a tu correo electrónico.</p>
                 </div>
               </div>
-              <div className="mt-4 flex justify-end gap-3">
-                <button onClick={goToReview} className="btn btn-brand">Continuar al paso 4</button>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label htmlFor="pac-nombre" className="label">Nombre completo</label>
+                  <div className="relative">
+                    <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                      id="pac-nombre"
+                      type="text"
+                      autoComplete="name"
+                      className="input pl-10"
+                      value={paciente.nombre}
+                      onChange={e => updatePaciente({ nombre: e.target.value })}
+                      placeholder="Ej. María González Pérez"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="pac-email" className="label">Correo electrónico</label>
+                  <div className="relative">
+                    <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                      id="pac-email"
+                      type="email"
+                      autoComplete="email"
+                      className="input pl-10"
+                      value={paciente.email}
+                      onChange={e => updatePaciente({ email: e.target.value })}
+                      placeholder="tucorreo@email.cl"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="pac-tel" className="label">Teléfono / WhatsApp</label>
+                  <div className="relative">
+                    <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                      id="pac-tel"
+                      type="tel"
+                      autoComplete="tel"
+                      className="input pl-10"
+                      value={paciente.tel}
+                      onChange={e => updatePaciente({ tel: e.target.value })}
+                      placeholder="+56 9 1234 5678"
+                    />
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 pt-1">
+                  <label htmlFor="cons" className="flex items-start gap-3 rounded-xl bg-[#FAFDFD] border border-surface-border p-3.5 cursor-pointer hover:border-brand/50 transition">
+                    <input
+                      id="cons"
+                      type="checkbox"
+                      checked={paciente.consentimiento}
+                      onChange={e => updatePaciente({ consentimiento: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
+                    />
+                    <span className="text-sm text-surface-muted leading-snug">
+                      Acepto las políticas de{' '}
+                      <Link to="/terminos" className="font-semibold text-[#0E8C94] hover:underline">servicio y cancelación (24 h)</Link>{' '}
+                      y la{' '}
+                      <Link to="/privacidad" className="font-semibold text-[#0E8C94] hover:underline">política de privacidad</Link>.
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end">
+                <button type="button" onClick={goToReview} className="btn btn-brand px-6">
+                  Revisar y continuar al pago
+                </button>
               </div>
             </div>
 
-            <div className="card p-5 bg-white/90 border border-surface-border/70 shadow-sm" id="paso-4">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white text-xs font-semibold">4</span>
-                <h3 className="font-semibold text-surface">Revisar y pagar</h3>
+            {/* Paso 4: Revisar y pagar */}
+            <div className="card p-5 sm:p-6 border-brand/25" id="paso-4">
+              <div className="flex items-center gap-3 mb-4">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold bg-brand text-white">4</span>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">Confirmar y pagar</h2>
+                  <p className="text-xs text-surface-muted">Verifica que el horario y los datos estén correctos antes de ir al pago.</p>
+                </div>
               </div>
-              <div className="text-sm text-surface-muted mb-3">Revisa tu reserva y continua al pago seguro.</div>
-              <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} />
-              <div className="mt-4 flex justify-end">
-                <button disabled={!canPay || isPaying} onClick={onPayDirect} className="btn btn-brand disabled:opacity-50">
-                  {isPaying ? 'Redirigiendo...' : 'Pagar'}
+
+              <div className="rounded-2xl bg-[#FAFDFD] border border-surface-border p-4">
+                <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} />
+              </div>
+
+              <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className="text-xs text-surface-muted flex items-center gap-1.5">
+                  <Lock size={14} className="text-brand shrink-0" aria-hidden="true" />
+                  Conexión cifrada · Tu horario se reserva al iniciar el pago
+                </span>
+                <button
+                  type="button"
+                  disabled={!canPay || isPaying}
+                  onClick={onPayDirect}
+                  className="btn btn-brand px-7 py-3 text-base"
+                >
+                  {isPaying ? 'Iniciando pago seguro...' : `Pagar ${servicio?.precio ? toPeso(servicio.precio) : ''}`}
                 </button>
               </div>
             </div>
           </section>
-          <aside className="space-y-4 md:sticky md:top-6 h-fit">
-            <div className="card p-4 bg-white/90 border border-surface-border/70 shadow-sm">
+
+          {/* Barra lateral fija con resumen */}
+          <aside className="space-y-4 lg:sticky lg:top-24">
+            <div className="card p-5">
               <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} />
             </div>
-            <div className="card p-4 text-xs text-surface-muted bg-brand/10 border border-brand/20">Recibiras un email con el detalle de la reserva y un enlace para modificar/cancelar si es necesario.</div>
+            <div className="card p-4 bg-white text-xs text-surface-muted flex items-start gap-2.5">
+              <ShieldCheck size={16} className="text-secondary shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="leading-relaxed">
+                ¿Necesitas cambiar tu hora después? Podrás solicitar cancelación o reprogramación con al menos 24 horas de anticipación.
+              </p>
+            </div>
           </aside>
         </div>
       </div>

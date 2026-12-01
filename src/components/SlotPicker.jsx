@@ -1,48 +1,140 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DateTime } from 'luxon'
+import { Clock, CalendarDays, Sunrise, Sun, Moon, AlertCircle, Sparkles } from 'lucide-react'
 import { useSlots } from '../hooks/useSlots'
 import { formatDate, formatTime, TZ } from '../lib/dates'
 import MonthCalendar from './MonthCalendar'
 
+function groupByPeriod(slots){
+  const morning = []
+  const afternoon = []
+  const evening = []
+  for (const s of slots){
+    const hour = DateTime.fromISO(s.start, { zone: TZ }).hour
+    if (hour < 12) morning.push(s)
+    else if (hour < 18) afternoon.push(s)
+    else evening.push(s)
+  }
+  return [
+    { key: 'morning', label: 'Mañana', icon: Sunrise, items: morning },
+    { key: 'afternoon', label: 'Tarde', icon: Sun, items: afternoon },
+    { key: 'evening', label: 'Noche', icon: Moon, items: evening },
+  ].filter(g => g.items.length > 0)
+}
+
 export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
-  const today = DateTime.now().setZone(TZ).startOf('day')
-  const [month, setMonth] = useState(today)
-  const monthRange = useMemo(() => ({ from: month.startOf('month').toISO(), to: month.endOf('month').toISO() }), [month])
-  const { data, isLoading, error } = useSlots(psicologoUid, { ...monthRange, duration: servicio?.duracionMin, modality: servicio?.modalidad })
-  const slots = data?.slots || []
-  const blockedSlots = data?.blockedSlots || []
-
-  const slotsByDate = useMemo(() => slots.reduce((acc, s) => {
-    const d = DateTime.fromISO(s.start, { zone: TZ }).toISODate()
-    acc[d] = acc[d] || []
-    acc[d].push(s)
-    return acc
-  }, {}), [slots])
-
-  const blockedByDate = useMemo(() => blockedSlots.reduce((acc, s) => {
-    const d = DateTime.fromISO(s.start, { zone: TZ }).toISODate()
-    acc[d] = acc[d] || []
-    acc[d].push(s)
-    return acc
-  }, {}), [blockedSlots])
-
+  const today = useMemo(() => DateTime.now().setZone(TZ).startOf('day'), [])
   const selectedDate = value ? DateTime.fromISO(value, { zone: TZ }).toISODate() : null
-  const [pickedDate, setPickedDate] = useState(selectedDate || today.toISODate())
+  const [month, setMonth] = useState(() =>
+    value ? DateTime.fromISO(value, { zone: TZ }).startOf('month') : today.startOf('month')
+  )
+  const [pickedDate, setPickedDate] = useState(() => selectedDate || today.toISODate())
 
-  const dayOptions = useMemo(() => {
-    const available = (slotsByDate[pickedDate] || []).map(s => ({ ...s, status: 'available' }))
-    const blocked = (blockedByDate[pickedDate] || []).map(s => ({ ...s, status: 'blocked' }))
-    return [...available, ...blocked].sort((a,b) => a.start.localeCompare(b.start))
-  }, [slotsByDate, blockedByDate, pickedDate])
+  const monthRange = useMemo(() => ({
+    from: month.startOf('month').toISO(),
+    to: month.endOf('month').toISO(),
+  }), [month])
+
+  const { data, isLoading, error, refetch } = useSlots(psicologoUid, {
+    ...monthRange,
+    duration: servicio?.duracionMin,
+    modality: servicio?.modalidad,
+  })
+
+  const now = DateTime.now().setZone(TZ)
+
+  const slotsByDate = useMemo(() => {
+    const acc = {}
+    for (const s of data?.slots || []){
+      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      if (dt <= now) continue
+      const d = dt.toISODate()
+      acc[d] = acc[d] || []
+      acc[d].push(s)
+    }
+    return acc
+  }, [data?.slots])
+
+  const blockedByDate = useMemo(() => {
+    const acc = {}
+    for (const s of data?.blockedSlots || []){
+      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      if (dt <= now) continue
+      const d = dt.toISODate()
+      acc[d] = acc[d] || []
+      acc[d].push(s)
+    }
+    return acc
+  }, [data?.blockedSlots])
+
+  const availableDates = useMemo(() => new Set(Object.keys(slotsByDate)), [slotsByDate])
+  const sortedAvailableDates = useMemo(() => Array.from(availableDates).sort(), [availableDates])
+
+  // Si hay un día preseleccionado por value, sincronizarlo
+  useEffect(() => {
+    if (selectedDate) {
+      setPickedDate(selectedDate)
+      const valMonth = DateTime.fromISO(selectedDate, { zone: TZ }).startOf('month')
+      if (valMonth.isValid && !valMonth.hasSame(month, 'month')) {
+        setMonth(valMonth)
+      }
+    }
+  }, [selectedDate])
+
+  // Si no hay horario elegido todavía y el día actual no tiene cupos, saltar automáticamente al primer día disponible del mes
+  useEffect(() => {
+    if (value || !sortedAvailableDates.length) return
+    if (!availableDates.has(pickedDate)) {
+      setPickedDate(sortedAvailableDates[0])
+    }
+  }, [sortedAvailableDates, availableDates, pickedDate, value])
+
+  const dayAvailable = useMemo(() => {
+    return (slotsByDate[pickedDate] || []).slice().sort((a, b) => a.start.localeCompare(b.start))
+  }, [slotsByDate, pickedDate])
+
+  const dayBlocked = useMemo(() => {
+    return (blockedByDate[pickedDate] || []).slice().sort((a, b) => a.start.localeCompare(b.start))
+  }, [blockedByDate, pickedDate])
+
+  const periods = useMemo(() => groupByPeriod(dayAvailable), [dayAvailable])
+
+  if (!servicio) {
+    return (
+      <div className="rounded-xl border border-dashed border-brand/40 bg-brand/5 p-6 text-center text-sm text-surface-muted">
+        Primero selecciona una modalidad y duración en el paso 1 para ver los horarios disponibles.
+      </div>
+    )
+  }
 
   return (
-    <div className="flex flex-col gap-3">
-      {error && <p role="alert" className="text-red-600 text-sm">{error.message}</p>}
-      <div className="text-sm text-surface-muted">Selecciona un dia. Los dias anteriores estan deshabilitados.</div>
-      <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-6">
-        <div className="card p-4 bg-white/90 border border-surface-border/70 shadow-sm">
+    <div className="space-y-4">
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            {error.message || 'No se pudo cargar la agenda.'}
+          </span>
+          <button type="button" onClick={() => refetch()} className="btn btn-outline text-xs py-1.5 min-h-[34px]">
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-surface-muted">
+        <span>Selecciona un día marcado con punto turquesa y luego elige tu horario.</span>
+        <span className="inline-flex items-center gap-1 font-medium">
+          <Clock size={13} className="text-brand" aria-hidden="true" />
+          America/Santiago
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[330px_1fr] gap-5 items-start">
+        {/* Calendario mensual */}
+        <div className="rounded-2xl border border-surface-border bg-[#FAFDFD] p-4">
           <MonthCalendar
             value={pickedDate ? DateTime.fromISO(pickedDate, { zone: TZ }).toISO() : null}
+            availableDates={availableDates}
             onChange={(iso) => {
               const d = DateTime.fromISO(iso, { zone: TZ }).startOf('day')
               if (d < today) return
@@ -52,37 +144,102 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
             onMonthChange={setMonth}
           />
         </div>
-        <div className="card p-4 bg-white/90 border border-surface-border/70 shadow-sm">
-          <div className="text-sm font-medium mb-2">{pickedDate ? `Disponibilidad para ${formatDate(pickedDate)}` : 'Selecciona un dia'}</div>
-          {isLoading && <div className="text-sm text-surface-muted">Cargando...</div>}
-          <div className="flex flex-wrap gap-2">
-            {dayOptions.map(s => {
-              const active = value === s.start && s.status !== 'blocked'
-              const start = DateTime.fromISO(s.start, { zone: TZ })
-              const now = DateTime.now().setZone(TZ)
-              const isPast = start <= now
-              const isBlocked = s.status === 'blocked'
-              const disabled = isPast || isBlocked
-              return (
-                <button
-                  key={`${s.start}-${s.status||'ok'}`}
-                  disabled={disabled}
-                  onClick={() => !isBlocked && onChange?.(s.start)}
-                  className={`px-2.5 py-1 rounded-md border text-sm transition ${
-                    active ? 'bg-brand text-white border-brand' : isBlocked ? 'border-dashed border-surface-border bg-surface text-surface-muted' : 'hover:bg-brand hover:text-white'
-                  } ${disabled ? 'opacity-60 cursor-not-allowed hover:bg-transparent hover:text-inherit' : ''}`}
-                  title={isBlocked ? (s.reason || 'No disponible') : undefined}
-                >
-                  {formatTime(s.start)} {isBlocked ? '- no disp.' : ''}
-                </button>
-              )
-            })}
-            {dayOptions.length === 0 && !isLoading && <div className="text-sm text-surface-muted">No hay horarios para este dia.</div>}
+
+        {/* Panel de horarios del día seleccionado */}
+        <div className="rounded-2xl border border-surface-border bg-white p-4 sm:p-5 space-y-4 min-h-[280px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-surface-border/70">
+            <div className="text-sm sm:text-base font-bold text-surface-fg capitalize flex items-center gap-2">
+              <CalendarDays size={17} className="text-brand shrink-0" aria-hidden="true" />
+              {pickedDate ? formatDate(pickedDate) : 'Selecciona un día'}
+            </div>
+            {!isLoading && dayAvailable.length > 0 && (
+              <span className="text-xs font-semibold text-[#0B7A81] bg-brand/10 px-2.5 py-0.5 rounded-full">
+                {dayAvailable.length} {dayAvailable.length === 1 ? 'horario libre' : 'horarios libres'}
+              </span>
+            )}
           </div>
-          {blockedByDate[pickedDate]?.length ? <div className="text-xs text-surface-muted mt-2">Algunos horarios fueron bloqueados por agenda interna o disponibilidad de box.</div> : null}
+
+          {isLoading ? (
+            <div className="space-y-3 py-2" aria-label="Cargando horarios">
+              <div className="h-4 w-28 bg-slate-200 rounded animate-pulse" />
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+                  <div key={i} className="h-11 rounded-xl bg-slate-100 animate-pulse" />
+                ))}
+              </div>
+            </div>
+          ) : periods.length > 0 ? (
+            <div className="space-y-4">
+              {periods.map(period => {
+                const Icon = period.icon
+                return (
+                  <div key={period.key} className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-surface-muted uppercase tracking-wide">
+                      <Icon size={13} className="text-accent" aria-hidden="true" />
+                      {period.label}
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {period.items.map(s => {
+                        const active = value === s.start
+                        return (
+                          <button
+                            key={s.start}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onChange?.(s.start)}
+                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                              active
+                                ? 'bg-brand text-white border-brand shadow-sm ring-2 ring-brand/25'
+                                : 'bg-white border-brand/30 text-[#0B7A81] hover:bg-brand hover:text-white hover:border-brand'
+                            }`}
+                          >
+                            {formatTime(s.start)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm font-semibold text-surface-fg">
+                No hay horarios disponibles para este día.
+              </p>
+              {sortedAvailableDates.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setPickedDate(sortedAvailableDates[0])}
+                  className="btn btn-outline text-xs"
+                >
+                  <Sparkles size={14} className="text-brand" aria-hidden="true" />
+                  Ir al próximo día con horas ({formatDate(sortedAvailableDates[0])})
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs text-surface-muted">
+                    No quedan horas libres en {month.setLocale('es').toFormat('LLLL')}. Prueba consultando el mes siguiente.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setMonth(m => m.plus({ months: 1 }))}
+                    className="btn btn-outline text-xs"
+                  >
+                    Ver {month.plus({ months: 1 }).setLocale('es').toFormat('LLLL yyyy')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {dayBlocked.length > 0 && (
+            <div className="pt-2 border-t border-surface-border/60 text-xs text-surface-muted">
+              Algunos horarios de este día ya están ocupados en agenda o box presencial.
+            </div>
+          )}
         </div>
       </div>
-      {slots.length === 0 && !isLoading && <div className="text-sm text-surface-muted">No hay horarios disponibles para este mes.</div>}
     </div>
   )
 }
