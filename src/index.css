@@ -4,34 +4,43 @@
 
 @layer base {
   :root {
-    /* Identidad gráfica oficial Ser y Hacer */
-    --brand: 19 176 185; /* #13B0B9 Turquesa */
-    --brand-dark: 14 140 148; /* #0E8C94 Contraste AA */
+    /* Identidad gráfica oficial Ser y Hacer con contraste WCAG 2.2 AA/AAA */
+    --brand: 19 176 185; /* #13B0B9 Turquesa oficial */
+    --brand-dark: 11 124 132; /* #0B7C84 Alto contraste para texto y botones */
     --brand-fg: 229 247 249;
     --brand-muted: 186 229 233;
-    --secondary: 161 104 222; /* #A168DE Lila */
-    --accent: 224 160 103; /* #E0A067 Naranja suave */
+    --secondary: 161 104 222; /* #A168DE Lila oficial */
+    --accent: 224 160 103; /* #E0A067 Naranja suave oficial */
 
-    --surface: 255 255 255; /* #FFFFFF Blanco */
-    --surface-fg: 15 23 42; /* #0F172A WCAG AAA */
-    --surface-muted: 71 85 105; /* #475569 WCAG AA */
-    --surface-border: 226 232 240;
+    --surface: 255 255 255; /* #FFFFFF Tarjetas nítidas */
+    --surface-fg: 15 23 42; /* #0F172A Contraste >15:1 */
+    --surface-muted: 51 65 85; /* #334155 Slate 700 — Contraste >9.5:1 */
+    --surface-border: 203 213 225; /* #CBD5E1 Bordes claramente visibles */
 
-    --success: 16 185 129;
-    --warning: 234 179 8;
-    --danger: 220 38 38;
+    --success: 5 150 105;
+    --warning: 217 119 6;
+    --danger: 185 28 28;
   }
 
-  html, body, #root { height: 100%; }
+  html, body, #root { min-height: 100%; }
   body {
     font-family: 'Quicksand', ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
-    background-color: #F7FAFA;
+    font-weight: 500;
     color: rgb(var(--surface-fg));
+    /* Degradado cálido y sereno basado en Turquesa (#13B0B9), Lila (#A168DE) y Naranja suave (#E0A067) */
+    background-color: #E7F3F5;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(19, 176, 185, 0.22) 0px, transparent 52%),
+      radial-gradient(at 100% 10%, rgba(161, 104, 222, 0.20) 0px, transparent 50%),
+      radial-gradient(at 85% 95%, rgba(224, 160, 103, 0.22) 0px, transparent 52%),
+      linear-gradient(155deg, #E4F4F5 0%, #EEF2FA 46%, #F3ECF9 78%, #FAF2EA 100%);
+    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
   }
   h1, h2 {
     font-family: 'PP Hatton', 'Cormorant Garamond', Georgia, serif;
     letter-spacing: -0.01em;
+    color: rgb(var(--surface-fg));
   }
 }
 
@@ -40,33 +49,33 @@
     @apply max-w-3xl mx-auto leading-relaxed text-[15px] text-surface-muted;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed min-h-[42px];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0B7C84] disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px];
   }
   .btn-brand {
-    @apply btn bg-brand text-white shadow-sm hover:bg-[#0E8C94] active:scale-[0.99];
+    @apply btn bg-[#0D8E96] text-white shadow-md hover:bg-[#096E75] active:scale-[0.99];
   }
   .btn-outline {
-    @apply btn border border-surface-border bg-white text-surface-fg hover:border-brand hover:text-[#0E8C94] hover:bg-brand/5;
+    @apply btn border-2 border-slate-300 bg-white text-surface-fg hover:border-[#0D8E96] hover:text-[#085E64] hover:bg-[#E6F6F7];
   }
   .btn-ghost {
-    @apply btn text-surface-muted hover:text-surface-fg hover:bg-slate-100;
+    @apply btn text-surface-muted hover:text-surface-fg hover:bg-slate-200/70;
   }
   .card {
-    @apply bg-white rounded-2xl border border-surface-border/80 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_4px_16px_rgba(15,23,42,0.03)];
+    @apply bg-white rounded-2xl border border-slate-300/90 shadow-[0_4px_20px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.05)];
   }
   .input {
-    @apply w-full rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm text-surface-fg placeholder:text-slate-400 transition focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 min-h-[44px];
+    @apply w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-surface-fg placeholder:text-slate-500 transition focus:outline-none focus:border-[#0D8E96] focus:ring-2 focus:ring-brand/30 min-h-[44px];
   }
   .label {
-    @apply block text-sm font-semibold text-surface-fg mb-1.5;
+    @apply block text-sm font-bold text-surface-fg mb-1.5;
   }
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/10 text-[#0B7A81] px-2.5 py-1 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full border border-[#13B0B9]/45 bg-[#DFF5F6] text-[#07595F] px-3 py-1 text-xs font-bold;
   }
   .badge-secondary {
-    @apply inline-flex items-center gap-1 rounded-full border border-secondary/20 bg-secondary/10 text-[#6F3FB0] px-2.5 py-1 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full border border-[#A168DE]/45 bg-[#EFE6FB] text-[#552691] px-3 py-1 text-xs font-bold;
   }
   .badge-neutral {
-    @apply inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 text-surface-muted px-2.5 py-1 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 text-slate-800 px-3 py-1 text-xs font-semibold;
   }
 }

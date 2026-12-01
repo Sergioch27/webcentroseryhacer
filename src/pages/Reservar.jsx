@@ -161,7 +161,7 @@ export default function Reservar(){
   const canPay = step >= 4 && stepDone[3]
 
   return (
-    <div className="bg-[#F7FAFA] min-h-full">
+    <div className="min-h-full">
       <div className="container py-6 sm:py-10">
         {/* Navegación de regreso */}
         <div className="mb-4">

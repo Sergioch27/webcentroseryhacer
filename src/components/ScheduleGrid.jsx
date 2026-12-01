@@ -250,7 +250,7 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
                           type="button"
                           onClick={() => onSelect?.(slot)}
                           aria-label={`Reservar el ${selectedDayObj?.dt.toFormat("d 'de' LLLL")} a las ${formatTime(slot.start)}`}
-                          className="min-h-[42px] px-2.5 py-2 rounded-xl border border-brand/30 bg-white text-sm font-semibold text-[#0B7A81] hover:bg-brand hover:text-white hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-all shadow-[0_1px_2px_rgba(19,176,185,0.06)]"
+                          className="min-h-[44px] px-2.5 py-2 rounded-xl border-2 border-[#0D8E96]/55 bg-[#F2FAFA] text-sm font-extrabold text-[#07595F] hover:bg-[#0D8E96] hover:text-white hover:border-[#0D8E96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] transition-all shadow-sm"
                         >
                           {formatTime(slot.start)}
                         </button>

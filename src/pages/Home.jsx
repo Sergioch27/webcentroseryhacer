@@ -50,7 +50,7 @@ export default function Home(){
   return (
     <div>
       {/* Hero moderno con identidad Ser y Hacer y alto contraste */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#F0FAFB] via-white to-[#F6F1FC] border-b border-surface-border">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#CBECEF]/85 via-[#EAE4F8]/75 to-[#F9E7D5]/80 border-b border-slate-300/80">
         <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-brand/10 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-secondary/10 blur-3xl" aria-hidden="true" />
 
@@ -154,34 +154,34 @@ export default function Home(){
       </section>
 
       {/* Cómo funciona en 3 pasos */}
-      <section className="bg-white border-y border-surface-border">
+      <section className="bg-white/75 backdrop-blur-sm border-y border-slate-300/80">
         <div className="container py-14">
           <div className="max-w-2xl mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-secondary">Proceso simple</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#552691]">Proceso simple</span>
             <h2 className="text-2xl sm:text-3xl font-bold text-surface-fg mt-1">¿Cómo reservar tu consulta?</h2>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
             {[
               {
                 step: '1',
-                color: 'bg-brand/10 text-[#0B7A81]',
+                color: 'bg-[#DFF5F6] text-[#07595F] border border-[#13B0B9]/35',
                 title: 'Elige tu psicólogo',
                 desc: 'Revisa su enfoque terapéutico, especialidades, modalidad (presencial u online) y valor por sesión.'
               },
               {
                 step: '2',
-                color: 'bg-secondary/10 text-[#6F3FB0]',
+                color: 'bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35',
                 title: 'Selecciona día y hora',
                 desc: 'Consulta los bloques horarios reales disponibles para las próximas semanas en un calendario claro.'
               },
               {
                 step: '3',
-                color: 'bg-accent/15 text-[#9A5B25]',
+                color: 'bg-[#FBEAD8] text-[#854614] border border-[#E0A067]/45',
                 title: 'Confirma tu reserva',
                 desc: 'Completa tus datos de contacto, realiza el pago seguro y recibe tu comprobante por correo.'
               }
             ].map(item => (
-              <div key={item.step} className="card p-6 bg-[#FAFDFD] border-surface-border/70 space-y-3">
+              <div key={item.step} className="card p-6 bg-white space-y-3">
                 <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl font-bold text-sm ${item.color}`}>
                   {item.step}
                 </span>

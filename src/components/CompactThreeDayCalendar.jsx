@@ -135,19 +135,19 @@ export default function CompactThreeDayCalendar({ psicologo }){
           const daySlots = slotsByDate.get(day.isoDate) || []
           const visibleSlots = daySlots.slice(0, 4)
           return (
-            <div key={day.isoDate} className="rounded-xl bg-[#F7FAFA] border border-surface-border/70 p-2 flex flex-col gap-1.5">
-              <div className="text-center pb-1.5 border-b border-surface-border/60">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-surface-fg">{day.topLabel}</div>
-                <div className="text-[11px] text-surface-muted capitalize">{day.dateLabel}</div>
+            <div key={day.isoDate} className="rounded-xl bg-[#EAF5F6] border border-[#13B0B9]/30 p-2.5 flex flex-col gap-1.5">
+              <div className="text-center pb-1.5 border-b border-[#13B0B9]/25">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-surface-fg">{day.topLabel}</div>
+                <div className="text-xs font-semibold text-surface-muted capitalize">{day.dateLabel}</div>
               </div>
 
               {isLoading ? (
                 <div className="space-y-1.5 py-1" aria-hidden="true">
-                  <div className="h-7 rounded-lg bg-slate-200/70 animate-pulse" />
-                  <div className="h-7 rounded-lg bg-slate-200/50 animate-pulse" />
+                  <div className="h-8 rounded-lg bg-white/80 animate-pulse" />
+                  <div className="h-8 rounded-lg bg-white/60 animate-pulse" />
                 </div>
               ) : error ? (
-                <div className="text-[11px] text-center text-surface-muted py-3">—</div>
+                <div className="text-xs text-center text-surface-muted py-3">—</div>
               ) : visibleSlots.length > 0 ? (
                 <div className="flex flex-col gap-1.5">
                   {visibleSlots.map(slot => (
@@ -156,7 +156,7 @@ export default function CompactThreeDayCalendar({ psicologo }){
                       type="button"
                       onClick={() => handleSelectSlot(slot)}
                       aria-label={`Reservar con ${psicologo.nombre} el ${day.dateLabel} a las ${formatTime(slot.start)}`}
-                      className="w-full py-1.5 px-1 rounded-lg bg-white border border-brand/35 text-xs font-bold text-[#0B7A81] hover:bg-brand hover:text-white hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition"
+                      className="w-full min-h-[36px] py-1.5 px-1 rounded-lg bg-white border-2 border-[#0D8E96]/55 text-xs font-extrabold text-[#07595F] shadow-sm hover:bg-[#0D8E96] hover:text-white hover:border-[#0D8E96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] transition"
                     >
                       {formatTime(slot.start)}
                     </button>
@@ -165,14 +165,14 @@ export default function CompactThreeDayCalendar({ psicologo }){
                     <button
                       type="button"
                       onClick={() => navigate(`/psicologos/${psicologo.id}`)}
-                      className="text-[11px] font-semibold text-[#0E8C94] hover:underline pt-0.5 text-center"
+                      className="text-xs font-bold text-[#07595F] hover:underline pt-0.5 text-center"
                     >
                       +{daySlots.length - 4} más
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="text-[11px] text-center text-slate-400 py-4">Sin horas</div>
+                <div className="text-xs font-semibold text-center text-slate-600 py-4">Sin horas</div>
               )}
             </div>
           )

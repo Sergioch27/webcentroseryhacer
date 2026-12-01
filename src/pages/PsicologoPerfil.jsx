@@ -276,7 +276,9 @@ export default function PsicologoPerfil(){
         </section>
 
         {/* Columna derecha sticky: Widget interactivo de reserva */}
-        <aside className="card p-5 sm:p-6 lg:sticky lg:top-24 space-y-5 border-brand/25 shadow-md">
+        <aside className="card overflow-hidden lg:sticky lg:top-24 border-[#0D8E96]/40 shadow-lg">
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
+          <div className="p-5 sm:p-6 space-y-5">
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-surface-border/70">
             <div>
               <h2 className="text-lg font-bold text-surface-fg flex items-center gap-2">
@@ -354,6 +356,7 @@ export default function PsicologoPerfil(){
             <Link to={`/reservar/${p.id}`} className="btn btn-outline w-full text-sm">
               Abrir calendario mensual completo
             </Link>
+          </div>
           </div>
         </aside>
       </div>

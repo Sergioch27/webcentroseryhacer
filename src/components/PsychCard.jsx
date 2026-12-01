@@ -144,10 +144,11 @@ export default function PsychCard({ p, variant = 'vertical' }){
 
   if (variant === 'horizontal') {
     return (
-      <article className="card p-5 sm:p-6 hover:border-brand/50 hover:shadow-md transition-all duration-200 group">
-        <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-6">
+      <article className="card overflow-hidden hover:border-[#0D8E96] hover:shadow-lg transition-all duration-200 group">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
+        <div className="p-5 sm:p-6 grid lg:grid-cols-[1.15fr_0.85fr] gap-6">
           <div>{infoContent}</div>
-          <div className="pt-5 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-surface-border/70">
+          <div className="pt-5 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-slate-300/80">
             <CompactThreeDayCalendar psicologo={p} />
           </div>
         </div>
@@ -156,8 +157,11 @@ export default function PsychCard({ p, variant = 'vertical' }){
   }
 
   return (
-    <article className="card p-5 flex flex-col justify-between gap-4 hover:border-brand/50 hover:shadow-md transition-all duration-200 group">
-      {infoContent}
+    <article className="card overflow-hidden flex flex-col justify-between hover:border-[#0D8E96] hover:shadow-lg transition-all duration-200 group">
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
+      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+        {infoContent}
+      </div>
     </article>
   )
 }
