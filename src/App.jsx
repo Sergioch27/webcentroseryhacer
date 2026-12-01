@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { CalendarCheck, Menu, X, ShieldCheck } from 'lucide-react'
+import { CalendarCheck, Menu, X, ShieldCheck, MapPin, Clock, Video, Building2 } from 'lucide-react'
 import Home from './pages/Home'
 import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
@@ -70,21 +70,81 @@ function Header() {
 
 function Footer(){
   return (
-    <footer className="mt-20 border-t border-surface-border bg-white">
-      <div className="container py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <img src={LOGO_URL} alt="Centro Ser y Hacer" className="h-7 w-auto object-contain" />
-          <p className="text-xs text-surface-muted flex items-center gap-1.5">
-            <ShieldCheck size={14} className="text-brand shrink-0" aria-hidden="true" />
-            Atención psicológica presencial y online · Horarios en zona America/Santiago
-          </p>
+    <footer className="mt-20 bg-white border-t border-slate-300/90">
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
+      <div className="container py-12">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-10 border-b border-slate-200">
+          {/* Identidad */}
+          <div className="space-y-4">
+            <Link to="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] rounded-lg">
+              <img src={LOGO_URL} alt="Centro Ser y Hacer" className="h-14 sm:h-16 w-auto object-contain" />
+            </Link>
+            <p className="text-sm text-surface-muted leading-relaxed max-w-sm">
+              Plataforma de atención psicológica clínica de Centro Ser y Hacer. Espacios cálidos, profesionales verificados y reserva online simple y segura.
+            </p>
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#E6F6F7] border border-[#13B0B9]/35 px-3 py-1.5 text-xs font-bold text-[#07595F]">
+              <ShieldCheck size={14} className="text-[#0D8E96] shrink-0" aria-hidden="true" />
+              <span>Confidencialidad y ética clínica</span>
+            </div>
+          </div>
+
+          {/* Navegación */}
+          <div className="space-y-3">
+            <h3 className="font-sans text-sm font-extrabold uppercase tracking-wider text-surface-fg">
+              Navegación
+            </h3>
+            <ul className="space-y-2.5 text-sm font-semibold text-surface-muted">
+              <li>
+                <Link to="/" className="hover:text-[#0B7C84] transition-colors">Inicio</Link>
+              </li>
+              <li>
+                <Link to="/psicologos" className="hover:text-[#0B7C84] transition-colors">Directorio de psicólogos</Link>
+              </li>
+              <li>
+                <Link to="/ayuda" className="hover:text-[#0B7C84] transition-colors">Preguntas frecuentes</Link>
+              </li>
+              <li>
+                <Link to="/terminos" className="hover:text-[#0B7C84] transition-colors">Términos y condiciones</Link>
+              </li>
+              <li>
+                <Link to="/privacidad" className="hover:text-[#0B7C84] transition-colors">Política de privacidad</Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Atención */}
+          <div className="space-y-3">
+            <h3 className="font-sans text-sm font-extrabold uppercase tracking-wider text-surface-fg">
+              Modalidades y horarios
+            </h3>
+            <ul className="space-y-2.5 text-sm text-surface-muted">
+              <li className="flex items-start gap-2">
+                <Building2 size={16} className="text-[#0D8E96] shrink-0 mt-0.5" aria-hidden="true" />
+                <span><strong className="text-surface-fg">Presencial:</strong> Boxes clínicos en Providencia, Santiago.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Video size={16} className="text-[#6F3FB0] shrink-0 mt-0.5" aria-hidden="true" />
+                <span><strong className="text-surface-fg">Online:</strong> Videollamada segura desde cualquier lugar.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Clock size={16} className="text-[#B86A28] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Zona horaria de agenda: <strong className="text-surface-fg">America/Santiago</strong>.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <MapPin size={16} className="text-[#0D8E96] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Reprogramaciones o cancelaciones con al menos 24 h de anticipación directo con tu psicólogo.</span>
+              </li>
+            </ul>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-5 text-sm text-surface-muted">
-          <Link to="/psicologos" className="hover:text-[#0E8C94] transition-colors">Psicólogos</Link>
-          <Link to="/ayuda" className="hover:text-[#0E8C94] transition-colors">Ayuda</Link>
-          <Link to="/terminos" className="hover:text-[#0E8C94] transition-colors">Términos</Link>
-          <Link to="/privacidad" className="hover:text-[#0E8C94] transition-colors">Privacidad</Link>
-          <span className="text-xs text-slate-400">© {new Date().getFullYear()} Centro Ser y Hacer</span>
+
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-semibold text-surface-muted">
+          <p>© {new Date().getFullYear()} Centro Ser y Hacer · Todos los derechos reservados.</p>
+          <div className="flex items-center gap-4">
+            <Link to="/terminos" className="hover:text-[#0B7C84] transition-colors">Términos</Link>
+            <Link to="/privacidad" className="hover:text-[#0B7C84] transition-colors">Privacidad</Link>
+            <Link to="/ayuda" className="hover:text-[#0B7C84] transition-colors">Ayuda</Link>
+          </div>
         </div>
       </div>
     </footer>
