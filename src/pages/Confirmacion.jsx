@@ -145,7 +145,10 @@ export default function Confirmacion(){
         </dl>
 
         <div className="flex flex-wrap gap-3">
-          <a href={icsUrl} download={`reserva-${reserva.orderId || reservaId}.ics`} className="btn btn-brand">
+          <Link to={`/gestionar/${encodeURIComponent(reservaId)}`} className="btn btn-brand">
+            Gestionar o reagendar mi hora
+          </Link>
+          <a href={icsUrl} download={`reserva-${reserva.orderId || reservaId}.ics`} className="btn btn-outline">
             <CalendarPlus size={16} aria-hidden="true" />
             Agregar a mi calendario (.ics)
           </a>

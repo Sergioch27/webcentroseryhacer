@@ -6,6 +6,7 @@ import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
 import Reservar from './pages/Reservar'
 import Confirmacion from './pages/Confirmacion'
+import GestionarReserva from './pages/GestionarReserva'
 import FAQ from './pages/FAQ'
 import Legales from './pages/Legales'
 import PagoResultado from './pages/PagoResultado'
@@ -165,6 +166,7 @@ export default function App(){
           <Route path="/psicologos/:id" element={<PsicologoPerfil />} />
           <Route path="/reservar/:psicologoId" element={<Reservar />} />
           <Route path="/confirmacion/:reservaId" element={<Confirmacion />} />
+          <Route path="/gestionar/:reservaId" element={<GestionarReserva />} />
           <Route path="/pago/resultado" element={<PagoResultado />} />
           <Route path="/reserva/resumen" element={<ResumenReserva />} />
           <Route path="/mi-cuenta" element={<MiCuenta />} />

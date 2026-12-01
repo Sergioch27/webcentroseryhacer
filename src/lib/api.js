@@ -175,27 +175,59 @@ export const Api = {
     }
     return result
   },
-  async getBooking(id){
+  async getBooking(id, explicitToken){
     if (patientBaseURL) {
       return patientApi.get(id)
     }
-    const token = sessionStorage.getItem(`patientAccess:${id}`)
-    if (!token) throw new Error('Abre la reserva desde el navegador donde iniciaste el pago.')
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Abre la reserva desde el enlace enviado a tu correo o desde el navegador donde iniciaste el pago.')
+    if (explicitToken) sessionStorage.setItem(`patientAccess:${id}`, explicitToken)
     return http(`/api/public/reservas/${encodeURIComponent(id)}`, {
       method: 'GET',
       headers: { 'X-SYH-Access-Token': token },
     })
   },
-  async verifyPayment(id){
+  async verifyPayment(id, explicitToken){
     if (patientBaseURL) {
       return patientApi.get(id)
     }
-    const token = sessionStorage.getItem(`patientAccess:${id}`)
-    if (!token) throw new Error('Abre la reserva desde el navegador donde iniciaste el pago.')
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Abre la reserva desde el enlace enviado a tu correo o desde el navegador donde iniciaste el pago.')
+    if (explicitToken) sessionStorage.setItem(`patientAccess:${id}`, explicitToken)
     return http(`/api/public/reservas/${encodeURIComponent(id)}/verificar-pago`, {
       method: 'POST',
       headers: { 'X-SYH-Access-Token': token },
     })
+  },
+  async rescheduleBooking(id, nuevoInicioIso, explicitToken){
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Enlace de gestión inválido o sin token.')
+    return http(`/api/public/reservas/${encodeURIComponent(id)}/reagendar`, {
+      method: 'POST',
+      headers: { 'X-SYH-Access-Token': token },
+      body: JSON.stringify({ nuevoInicioIso }),
+    })
+  },
+  async cancelWebBooking(id, motivo, explicitToken){
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Enlace de gestión inválido o sin token.')
+    return http(`/api/public/reservas/${encodeURIComponent(id)}/cancelar`, {
+      method: 'POST',
+      headers: { 'X-SYH-Access-Token': token },
+      body: JSON.stringify({ motivo }),
+    })
+  },
+  async fetchDteDraftPdfBlobUrl(id, explicitToken){
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token || !baseURL) throw new Error('No se pudo descargar el borrador PDF.')
+    const res = await fetch(`${baseURL}/api/public/reservas/${encodeURIComponent(id)}/borrador-pdf`, {
+      method: 'GET',
+      headers: { 'X-SYH-Access-Token': token },
+      credentials: 'omit',
+    })
+    if (!res.ok) throw new Error('El borrador PDF aún no está disponible para descarga.')
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
   },
   async cancelBooking(){ throw new Error('Coordina la cancelación directamente con tu psicólogo con al menos 24 horas de anticipación.') },
   async initPayment(payload){ return Api.createBooking(payload) },
