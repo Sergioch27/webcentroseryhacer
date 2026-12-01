@@ -9,10 +9,17 @@ async function http(path, options = {}){
     throw new Error('El servicio de catálogo de profesionales aún no está configurado (VITE_API_BASE).')
   }
   const url = `${baseURL}${path}`
+  const method = (options.method || 'GET').toUpperCase()
+  const headers = { ...(options.headers || {}) }
+  if (options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json'
+  }
+  const isPublicGet = method === 'GET' && path.startsWith('/api/public/')
   const res = await fetch(url, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    credentials: 'include',
+    method,
+    headers,
+    credentials: isPublicGet ? 'omit' : 'include',
   })
   if (!res.ok) {
     let message = `Error ${res.status}`
