@@ -1,6 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, SlidersHorizontal, X, ArrowUpDown } from 'lucide-react'
+import {
+  Search,
+  SlidersHorizontal,
+  X,
+  ArrowUpDown,
+  LayoutList,
+  LayoutGrid,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
 import { usePsychologists } from '../hooks/usePsychologists'
 import PsychCard from '../components/PsychCard'
 
@@ -15,16 +24,31 @@ const PRECIOS_MAX = [
   { value: '45000', label: 'Hasta $45.000' },
   { value: '60000', label: 'Hasta $60.000' },
 ]
-const PAGE_SIZE = 10
+const PAGE_SIZES = [6, 12, 24]
 
 function normalize(text = ''){
   return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
+function getPageNumbers(current, total){
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const pages = [1]
+  if (current > 3) pages.push('…')
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+  for (let p = start; p <= end; p++) pages.push(p)
+  if (current < total - 2) pages.push('…')
+  pages.push(total)
+  return pages
+}
+
 export default function Psicologos(){
   const [params, setParams] = useSearchParams()
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const filters = useMemo(() => Object.fromEntries(params.entries()), [params])
+
+  const viewMode = filters.vista === 'tarjetas' ? 'tarjetas' : 'lista'
+  const pageSize = PAGE_SIZES.includes(Number(filters.porPagina)) ? Number(filters.porPagina) : 6
+  const requestedPage = Math.max(1, Number.parseInt(filters.page || '1', 10) || 1)
 
   const apiFilters = useMemo(() => {
     const out = {}
@@ -37,19 +61,28 @@ export default function Psicologos(){
 
   const { data = [], isLoading, error, refetch } = usePsychologists(apiFilters)
 
-  const update = (k, v) => {
+  const update = (k, v, { resetPage = true } = {}) => {
     const next = new URLSearchParams(params)
-    if (v) next.set(k, v); else next.delete(k)
+    if (v) next.set(k, String(v)); else next.delete(k)
+    if (resetPage && k !== 'page') next.delete('page')
     setParams(next, { replace: true })
-    setVisibleCount(PAGE_SIZE)
+  }
+
+  const goToPage = (pageNum) => {
+    const next = new URLSearchParams(params)
+    if (pageNum <= 1) next.delete('page')
+    else next.set('page', String(pageNum))
+    setParams(next, { replace: false })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const clearAll = () => {
-    setParams(new URLSearchParams(), { replace: true })
-    setVisibleCount(PAGE_SIZE)
+    const next = new URLSearchParams()
+    if (filters.vista) next.set('vista', filters.vista)
+    if (filters.porPagina) next.set('porPagina', filters.porPagina)
+    setParams(next, { replace: true })
   }
 
-  // Enfoques disponibles dinámicamente desde los perfiles reales
   const availableEnfoques = useMemo(() => {
     const set = new Set()
     for (const p of data){
@@ -95,7 +128,24 @@ export default function Psicologos(){
     return list
   }, [data, filters.q, filters.enfoque, filters.precioMax])
 
-  const paginatedData = filteredData.slice(0, visibleCount)
+  const totalItems = filteredData.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const currentPage = Math.min(requestedPage, totalPages)
+
+  useEffect(() => {
+    if (!isLoading && requestedPage > totalPages) {
+      const next = new URLSearchParams(params)
+      if (totalPages <= 1) next.delete('page')
+      else next.set('page', String(totalPages))
+      setParams(next, { replace: true })
+    }
+  }, [isLoading, requestedPage, totalPages, params, setParams])
+
+  const startIndex = (currentPage - 1) * pageSize
+  const paginatedData = filteredData.slice(startIndex, startIndex + pageSize)
+  const showingFrom = totalItems === 0 ? 0 : startIndex + 1
+  const showingTo = Math.min(startIndex + pageSize, totalItems)
+  const pageNumbers = useMemo(() => getPageNumbers(currentPage, totalPages), [currentPage, totalPages])
 
   const activeFilters = [
     filters.q && { key: 'q', label: `Búsqueda: "${filters.q}"` },
@@ -108,32 +158,77 @@ export default function Psicologos(){
 
   return (
     <div className="container py-8 sm:py-10">
-      <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      {/* Encabezado y barra de vista / conteo */}
+      <div className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[#0E8C94]">Directorio clínico</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#0B7C84]">Directorio clínico</span>
           <h1 className="text-3xl sm:text-4xl font-bold text-surface-fg mt-1">Encuentra a tu psicólogo</h1>
           <p className="text-sm text-surface-muted mt-1">
-            Compara perfiles, consulta los horarios libres de los próximos días y reserva en un clic.
+            Compara perfiles, cambia entre vista de lista con agenda o tarjetas y reserva en un clic.
           </p>
         </div>
-        {!isLoading && !error && (
-          <div className="text-sm font-medium text-surface-muted bg-white px-3.5 py-2 rounded-xl border border-surface-border self-start md:self-auto">
-            <strong className="text-surface-fg">{filteredData.length}</strong>{' '}
-            {filteredData.length === 1 ? 'profesional disponible' : 'profesionales disponibles'}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {!isLoading && !error && (
+            <div className="text-xs sm:text-sm font-semibold text-surface-muted bg-white px-3.5 py-2.5 rounded-xl border border-slate-300 shadow-sm">
+              {totalItems > 0 ? (
+                <>
+                  Mostrando <strong className="text-surface-fg">{showingFrom}–{showingTo}</strong> de{' '}
+                  <strong className="text-surface-fg">{totalItems}</strong>{' '}
+                  {totalItems === 1 ? 'profesional' : 'profesionales'}
+                </>
+              ) : (
+                '0 profesionales'
+              )}
+            </div>
+          )}
+
+          {/* Selector de vista Lista / Tarjetas */}
+          <div
+            className="inline-flex items-center rounded-xl bg-white p-1 border border-slate-300 shadow-sm"
+            role="group"
+            aria-label="Cambiar modo de visualización"
+          >
+            <button
+              type="button"
+              onClick={() => update('vista', 'lista', { resetPage: false })}
+              aria-pressed={viewMode === 'lista'}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] ${
+                viewMode === 'lista'
+                  ? 'bg-[#0D8E96] text-white shadow-sm'
+                  : 'text-surface-muted hover:text-surface-fg hover:bg-slate-100'
+              }`}
+            >
+              <LayoutList size={16} aria-hidden="true" />
+              <span>Lista</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => update('vista', 'tarjetas', { resetPage: false })}
+              aria-pressed={viewMode === 'tarjetas'}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] ${
+                viewMode === 'tarjetas'
+                  ? 'bg-[#0D8E96] text-white shadow-sm'
+                  : 'text-surface-muted hover:text-surface-fg hover:bg-slate-100'
+              }`}
+            >
+              <LayoutGrid size={16} aria-hidden="true" />
+              <span>Tarjetas</span>
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
       <div className="grid xl:grid-cols-[270px_1fr] gap-6 items-start">
-        {/* Panel lateral de filtros persistidos en URL */}
+        {/* Panel lateral de filtros */}
         <aside className="card p-5 xl:sticky xl:top-24 space-y-4" aria-label="Filtros de búsqueda">
           <div className="flex items-center justify-between">
             <h2 className="font-sans font-bold text-sm text-surface-fg flex items-center gap-2">
-              <SlidersHorizontal size={16} className="text-brand" aria-hidden="true" />
+              <SlidersHorizontal size={16} className="text-[#0D8E96]" aria-hidden="true" />
               Filtrar profesionales
             </h2>
             {activeFilters.length > 0 && (
-              <button type="button" onClick={clearAll} className="text-xs font-semibold text-[#0E8C94] hover:underline">
+              <button type="button" onClick={clearAll} className="text-xs font-bold text-[#0B7C84] hover:underline">
                 Limpiar
               </button>
             )}
@@ -142,7 +237,7 @@ export default function Psicologos(){
           <div>
             <label htmlFor="f-search" className="label">Nombre, especialidad o motivo</label>
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <input
                 id="f-search"
                 type="search"
@@ -196,7 +291,21 @@ export default function Psicologos(){
             </select>
           </div>
 
-          <div className="pt-2 border-t border-surface-border">
+          <div>
+            <label htmlFor="f-perpage" className="label">Resultados por página</label>
+            <select
+              id="f-perpage"
+              className="input"
+              value={String(pageSize)}
+              onChange={e => update('porPagina', e.target.value)}
+            >
+              {PAGE_SIZES.map(n => (
+                <option key={n} value={String(n)}>{n} por página</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200">
             <div className="label flex items-center gap-1.5">
               <ArrowUpDown size={14} className="text-surface-muted" aria-hidden="true" />
               Ordenar por
@@ -222,8 +331,8 @@ export default function Psicologos(){
           </div>
         </aside>
 
-        {/* Listado horizontal con calendario compacto de 3 días */}
-        <section className="space-y-4">
+        {/* Resultados + Paginación */}
+        <section className="space-y-5">
           {activeFilters.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {activeFilters.map(f => (
@@ -231,7 +340,7 @@ export default function Psicologos(){
                   key={f.key}
                   type="button"
                   onClick={() => update(f.key, '')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 text-[#0B7A81] border border-brand/20 px-3 py-1 text-xs font-semibold hover:bg-brand/20 transition"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#DFF5F6] text-[#07595F] border border-[#13B0B9]/40 px-3 py-1 text-xs font-bold hover:bg-[#CBECEF] transition"
                 >
                   <span>{f.label}</span>
                   <X size={13} aria-hidden="true" />
@@ -241,24 +350,17 @@ export default function Psicologos(){
           )}
 
           {isLoading && (
-            <div className="space-y-4">
+            <div className={viewMode === 'tarjetas' ? 'grid md:grid-cols-2 2xl:grid-cols-3 gap-5' : 'space-y-4'}>
               {[1, 2, 3].map(i => (
-                <div key={i} className="card p-6 grid lg:grid-cols-[1.15fr_0.85fr] gap-6 animate-pulse" aria-hidden="true">
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-4">
-                      <div className="h-16 w-16 rounded-2xl bg-slate-200" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-5 bg-slate-200 rounded w-2/3" />
-                        <div className="h-3 bg-slate-100 rounded w-1/2" />
-                      </div>
+                <div key={i} className="card p-6 space-y-4 animate-pulse" aria-hidden="true">
+                  <div className="flex items-center gap-4">
+                    <div className="h-16 w-16 rounded-2xl bg-slate-200" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-5 bg-slate-200 rounded w-2/3" />
+                      <div className="h-3 bg-slate-100 rounded w-1/2" />
                     </div>
-                    <div className="h-12 bg-slate-100 rounded-xl" />
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="h-36 bg-slate-100 rounded-xl" />
-                    <div className="h-36 bg-slate-100 rounded-xl" />
-                    <div className="h-36 bg-slate-100 rounded-xl" />
-                  </div>
+                  <div className="h-24 bg-slate-100 rounded-xl" />
                 </div>
               ))}
             </div>
@@ -280,22 +382,78 @@ export default function Psicologos(){
           )}
 
           {!isLoading && !error && paginatedData.length > 0 && (
-            <div className="space-y-4">
-              {paginatedData.map(p => (
-                <PsychCard key={p.id} p={p} variant="horizontal" />
-              ))}
-              {visibleCount < filteredData.length && (
-                <div className="pt-2 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
-                    className="btn btn-outline px-6"
-                  >
-                    Cargar más profesionales ({filteredData.length - visibleCount} restantes)
-                  </button>
+            <>
+              {viewMode === 'tarjetas' ? (
+                <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-5">
+                  {paginatedData.map(p => (
+                    <PsychCard key={p.id} p={p} variant="vertical" />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {paginatedData.map(p => (
+                    <PsychCard key={p.id} p={p} variant="horizontal" />
+                  ))}
                 </div>
               )}
-            </div>
+
+              {/* Controles de paginación accesibles */}
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Paginación de psicólogos"
+                  className="card p-4 flex flex-col sm:flex-row items-center justify-between gap-4"
+                >
+                  <div className="text-xs sm:text-sm font-semibold text-surface-muted">
+                    Página <strong className="text-surface-fg">{currentPage}</strong> de{' '}
+                    <strong className="text-surface-fg">{totalPages}</strong>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => goToPage(currentPage - 1)}
+                      className="btn btn-outline px-3 py-2 text-xs sm:text-sm min-h-[40px]"
+                    >
+                      <ChevronLeft size={16} aria-hidden="true" />
+                      <span>Anterior</span>
+                    </button>
+
+                    {pageNumbers.map((item, idx) =>
+                      item === '…' ? (
+                        <span key={`sep-${idx}`} className="px-2 text-surface-muted font-bold select-none" aria-hidden="true">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => goToPage(item)}
+                          aria-current={item === currentPage ? 'page' : undefined}
+                          className={`min-w-[40px] min-h-[40px] px-3 rounded-xl text-sm font-bold border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] ${
+                            item === currentPage
+                              ? 'bg-[#0D8E96] text-white border-[#0D8E96] shadow-sm'
+                              : 'bg-white text-surface-fg border-slate-300 hover:border-[#0D8E96] hover:text-[#07595F]'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => goToPage(currentPage + 1)}
+                      className="btn btn-outline px-3 py-2 text-xs sm:text-sm min-h-[40px]"
+                    >
+                      <span>Siguiente</span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </nav>
+              )}
+            </>
           )}
         </section>
       </div>
