@@ -20,7 +20,7 @@ import { useBookingStore } from '../lib/store'
 import { validateBooking } from '../lib/validation'
 import { showToast } from '../components/Toast'
 import { toPeso } from '../lib/dates'
-import { Api } from '../lib/api'
+import { Api, submitTransbankPostForm } from '../lib/api'
 
 const STEPS = [
   { id: 1, label: 'Servicio' },
@@ -99,9 +99,19 @@ export default function Reservar(){
         booking_origin: 'centro_paciente',
       }
       const result = await Api.createBooking(payload)
-      if (result.status === 'confirmed') { navigate(`/confirmacion/${result.reservaId}`); return }
-      if (!result.redirectUrl) throw new Error('La prerreserva venció o requiere revisión del Centro.')
-      location.assign(result.redirectUrl)
+      if (result.status === 'confirmed' || result.bookingStatus === 'confirmada') {
+        navigate(`/confirmacion/${result.reservaId}`)
+        return
+      }
+      if (result?.payment?.url && result?.payment?.token) {
+        submitTransbankPostForm(result.payment.url, result.payment.token)
+        return
+      }
+      if (result?.redirectUrl) {
+        location.assign(result.redirectUrl)
+        return
+      }
+      throw new Error('No se recibió la URL de redirección de Webpay. Intenta nuevamente.')
     } catch (e) {
       showToast(e.message || 'No se pudo iniciar el pago', 'error')
     } finally {

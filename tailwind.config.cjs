@@ -12,6 +12,10 @@ module.exports = {
       screens: { '2xl': '1280px' }
     },
     extend: {
+      fontFamily: {
+        display: ['"PP Hatton"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+        sans: ['"Quicksand"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+      },
       colors: {
         brand: {
           DEFAULT: 'rgb(var(--brand) / <alpha-value>)',

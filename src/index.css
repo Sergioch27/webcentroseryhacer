@@ -4,17 +4,17 @@
 
 @layer base {
   :root {
-    /* Identidad gráfica Ser y Hacer */
-    --brand: 19 176 185; /* #13B0B9 */
-    --brand-dark: 14 140 148; /* #0E8C94 — contraste AA para texto y hover */
+    /* Identidad gráfica oficial Ser y Hacer */
+    --brand: 19 176 185; /* #13B0B9 Turquesa */
+    --brand-dark: 14 140 148; /* #0E8C94 Contraste AA */
     --brand-fg: 229 247 249;
     --brand-muted: 186 229 233;
-    --secondary: 161 104 222; /* #A168DE */
-    --accent: 224 160 103; /* #E0A067 */
+    --secondary: 161 104 222; /* #A168DE Lila */
+    --accent: 224 160 103; /* #E0A067 Naranja suave */
 
-    --surface: 255 255 255;
-    --surface-fg: 15 23 42; /* #0F172A — alto contraste WCAG AAA */
-    --surface-muted: 71 85 105; /* #475569 — contraste WCAG AA */
+    --surface: 255 255 255; /* #FFFFFF Blanco */
+    --surface-fg: 15 23 42; /* #0F172A WCAG AAA */
+    --surface-muted: 71 85 105; /* #475569 WCAG AA */
     --surface-border: 226 232 240;
 
     --success: 16 185 129;
@@ -24,10 +24,14 @@
 
   html, body, #root { height: 100%; }
   body {
-    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Quicksand', ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
     background-color: #F7FAFA;
     color: rgb(var(--surface-fg));
     -webkit-font-smoothing: antialiased;
+  }
+  h1, h2 {
+    font-family: 'PP Hatton', 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -54,13 +58,13 @@
     @apply w-full rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm text-surface-fg placeholder:text-slate-400 transition focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/25 min-h-[44px];
   }
   .label {
-    @apply block text-sm font-medium text-surface-fg mb-1.5;
+    @apply block text-sm font-semibold text-surface-fg mb-1.5;
   }
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/10 text-[#0B7A81] px-2.5 py-1 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full border border-brand/20 bg-brand/10 text-[#0B7A81] px-2.5 py-1 text-xs font-semibold;
   }
   .badge-secondary {
-    @apply inline-flex items-center gap-1 rounded-full border border-secondary/20 bg-secondary/10 text-[#6F3FB0] px-2.5 py-1 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full border border-secondary/20 bg-secondary/10 text-[#6F3FB0] px-2.5 py-1 text-xs font-semibold;
   }
   .badge-neutral {
     @apply inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 text-surface-muted px-2.5 py-1 text-xs font-medium;

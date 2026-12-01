@@ -84,6 +84,43 @@ function buildQueryString(params = {}){
   return qs ? `?${qs}` : ''
 }
 
+function getOrCreateIdempotencyKey(payload){
+  const signature = JSON.stringify([
+    payload.psicologoUid,
+    payload.inicioIso,
+    payload.servicio?.modalidad,
+    payload.servicio?.duracionMin,
+    payload.pacienteEmail,
+  ])
+  try {
+    const raw = sessionStorage.getItem('syhBookingIdemp')
+    const parsed = raw ? JSON.parse(raw) : null
+    if (parsed && parsed.signature === signature && parsed.key) {
+      return parsed.key
+    }
+    const key = typeof crypto?.randomUUID === 'function'
+      ? `csh-${crypto.randomUUID()}`
+      : `csh-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    sessionStorage.setItem('syhBookingIdemp', JSON.stringify({ signature, key }))
+    return key
+  } catch {
+    return `csh-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+
+export function submitTransbankPostForm(url, token){
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = url
+  const input = document.createElement('input')
+  input.type = 'hidden'
+  input.name = 'token_ws'
+  input.value = token
+  form.appendChild(input)
+  document.body.appendChild(form)
+  form.submit()
+}
+
 export const Api = {
   async listPsychologists(params = {}){
     const data = await http(`/api/public/psicologos${buildQueryString(params)}`, { method: 'GET' })
@@ -122,10 +159,46 @@ export const Api = {
     const qs = buildQueryString({ from, to, duration, modality: cleanModality })
     return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
   },
-  async createBooking(payload){ return patientApi.create(payload) },
-  async getBooking(id){ return patientApi.get(id) },
-  async cancelBooking(){ throw new Error('Solicita la cancelación al Centro.') },
-  async initPayment(payload){ return patientApi.create(payload) },
+  async createBooking(payload){
+    if (patientBaseURL) {
+      return patientApi.create(payload)
+    }
+    const idempotencyKey = getOrCreateIdempotencyKey(payload)
+    const result = await http('/api/public/reservas', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({ ...payload, idempotencyKey }),
+    })
+    if (result?.reservaId && result?.accessToken) {
+      sessionStorage.setItem(`patientAccess:${result.reservaId}`, result.accessToken)
+      sessionStorage.setItem('patientPendingId', String(result.reservaId))
+    }
+    return result
+  },
+  async getBooking(id){
+    if (patientBaseURL) {
+      return patientApi.get(id)
+    }
+    const token = sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Abre la reserva desde el navegador donde iniciaste el pago.')
+    return http(`/api/public/reservas/${encodeURIComponent(id)}`, {
+      method: 'GET',
+      headers: { 'X-SYH-Access-Token': token },
+    })
+  },
+  async verifyPayment(id){
+    if (patientBaseURL) {
+      return patientApi.get(id)
+    }
+    const token = sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Abre la reserva desde el navegador donde iniciaste el pago.')
+    return http(`/api/public/reservas/${encodeURIComponent(id)}/verificar-pago`, {
+      method: 'POST',
+      headers: { 'X-SYH-Access-Token': token },
+    })
+  },
+  async cancelBooking(){ throw new Error('Coordina la cancelación directamente con tu psicólogo con al menos 24 horas de anticipación.') },
+  async initPayment(payload){ return Api.createBooking(payload) },
   async createZoomMeeting({ topic, startIso, durationMin }){
     return http(`/api/integrations/zoom/createMeeting`, {
       method: 'POST',

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MapPin, Video, Building2, Clock, CalendarCheck, ChevronRight } from 'lucide-react'
+import { MapPin, Video, Building2, Clock, CalendarCheck, ChevronRight, GraduationCap } from 'lucide-react'
 import ReviewStars from './ReviewStars'
+import CompactThreeDayCalendar from './CompactThreeDayCalendar'
 import { toPeso } from '../lib/dates'
 
 function getInitials(name = ''){
@@ -13,7 +14,7 @@ function getInitials(name = ''){
     .join('') || 'PS'
 }
 
-export default function PsychCard({ p }){
+export default function PsychCard({ p, variant = 'vertical' }){
   const [imgError, setImgError] = useState(false)
   const modalidades = Array.isArray(p.modalidades) ? p.modalidades : []
   const especialidades = Array.isArray(p.especialidades) ? p.especialidades : []
@@ -25,37 +26,42 @@ export default function PsychCard({ p }){
     : Number(p.precio_base || 0)
   const precioMostrar = Number.isFinite(minPrecio) && minPrecio > 0 ? minPrecio : Number(p.precio_base || 0)
 
-  return (
-    <article className="card p-5 flex flex-col justify-between gap-4 hover:border-brand/50 hover:shadow-md transition-all duration-200 group">
-      <div className="space-y-4">
-        {/* Cabecera profesional */}
+  const infoContent = (
+    <div className="flex flex-col justify-between gap-4 h-full">
+      <div className="space-y-3.5">
         <div className="flex items-start gap-4">
           {p.fotoUrl && !imgError ? (
             <img
               src={p.fotoUrl}
               alt={p.nombre}
               onError={() => setImgError(true)}
-              className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl object-cover ring-2 ring-brand/15 shrink-0 bg-slate-100"
+              className="h-16 w-16 sm:h-[76px] sm:w-[76px] rounded-2xl object-cover ring-2 ring-brand/15 shrink-0 bg-slate-100"
               loading="lazy"
             />
           ) : (
-            <div className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl bg-brand/10 text-[#0B7A81] font-bold text-lg flex items-center justify-center ring-2 ring-brand/15 shrink-0" aria-hidden="true">
+            <div className="h-16 w-16 sm:h-[76px] sm:w-[76px] rounded-2xl bg-brand/10 text-[#0B7A81] font-bold text-lg flex items-center justify-center ring-2 ring-brand/15 shrink-0" aria-hidden="true">
               {getInitials(p.nombre)}
             </div>
           )}
 
           <div className="flex-1 min-w-0">
             <Link to={`/psicologos/${p.id}`} className="focus-visible:outline-none focus-visible:underline">
-              <h3 className="text-base sm:text-lg font-bold text-surface-fg group-hover:text-[#0E8C94] transition-colors leading-snug">
+              <h3 className="font-display text-lg sm:text-xl font-bold text-surface-fg group-hover:text-[#0E8C94] transition-colors leading-snug">
                 {p.nombre}
               </h3>
             </Link>
-            {p.enfoques?.length ? (
+            {(p.titulo || p.enfoques?.length) ? (
               <p className="text-xs sm:text-sm text-surface-muted truncate mt-0.5">
-                {p.enfoques.join(' · ')}
+                {p.titulo || p.enfoques.join(' · ')}
               </p>
             ) : (
               <p className="text-xs sm:text-sm text-surface-muted mt-0.5">Psicología Clínica</p>
+            )}
+            {p.formacion && (
+              <p className="text-xs text-surface-muted flex items-center gap-1 mt-0.5 truncate">
+                <GraduationCap size={13} className="text-secondary shrink-0" aria-hidden="true" />
+                {p.formacion}
+              </p>
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-muted">
               {p.ratingCount > 0 ? (
@@ -75,11 +81,11 @@ export default function PsychCard({ p }){
                 <Clock size={13} className="text-brand shrink-0" aria-hidden="true" />
                 {minDuracion} min
               </span>
+              {p.experiencia && <span>· {p.experiencia}</span>}
             </div>
           </div>
         </div>
 
-        {/* Modalidades */}
         <div className="flex flex-wrap gap-2">
           {modalidades.includes('presencial') && (
             <span className="badge">
@@ -95,14 +101,12 @@ export default function PsychCard({ p }){
           )}
         </div>
 
-        {/* Extracto de bio */}
         {p.bio && (
           <p className="text-sm text-surface-muted line-clamp-2 leading-relaxed">
             {p.bio}
           </p>
         )}
 
-        {/* Especialidades */}
         {especialidades.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {especialidades.slice(0, 4).map(s => (
@@ -115,8 +119,7 @@ export default function PsychCard({ p }){
         )}
       </div>
 
-      {/* Footer con precio y acciones */}
-      <div className="pt-4 border-t border-surface-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pt-4 border-t border-surface-border/70 flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-xs text-surface-muted block">Valor consulta</span>
           <span className="text-lg font-bold text-surface-fg">
@@ -124,16 +127,37 @@ export default function PsychCard({ p }){
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Link to={`/psicologos/${p.id}`} className="btn btn-outline flex-1 sm:flex-initial text-xs sm:text-sm px-3.5">
+          <Link to={`/psicologos/${p.id}`} className="btn btn-outline text-xs sm:text-sm px-3.5">
             <span>Ver perfil</span>
             <ChevronRight size={15} aria-hidden="true" />
           </Link>
-          <Link to={`/reservar/${p.id}`} className="btn btn-brand flex-1 sm:flex-initial text-xs sm:text-sm px-4">
-            <CalendarCheck size={15} aria-hidden="true" />
-            <span>Reservar</span>
-          </Link>
+          {variant !== 'horizontal' && (
+            <Link to={`/reservar/${p.id}`} className="btn btn-brand text-xs sm:text-sm px-4">
+              <CalendarCheck size={15} aria-hidden="true" />
+              <span>Reservar</span>
+            </Link>
+          )}
         </div>
       </div>
+    </div>
+  )
+
+  if (variant === 'horizontal') {
+    return (
+      <article className="card p-5 sm:p-6 hover:border-brand/50 hover:shadow-md transition-all duration-200 group">
+        <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-6">
+          <div>{infoContent}</div>
+          <div className="pt-5 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-surface-border/70">
+            <CompactThreeDayCalendar psicologo={p} />
+          </div>
+        </div>
+      </article>
+    )
+  }
+
+  return (
+    <article className="card p-5 flex flex-col justify-between gap-4 hover:border-brand/50 hover:shadow-md transition-all duration-200 group">
+      {infoContent}
     </article>
   )
 }

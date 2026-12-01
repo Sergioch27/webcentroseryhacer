@@ -10,6 +10,12 @@ const MODALIDADES = [
   { value: 'presencial', label: 'Presencial' },
 ]
 const COMUNAS = ['Providencia','Ñuñoa','Santiago Centro']
+const PRECIOS_MAX = [
+  { value: '35000', label: 'Hasta $35.000' },
+  { value: '45000', label: 'Hasta $45.000' },
+  { value: '60000', label: 'Hasta $60.000' },
+]
+const PAGE_SIZE = 10
 
 function normalize(text = ''){
   return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -17,51 +23,97 @@ function normalize(text = ''){
 
 export default function Psicologos(){
   const [params, setParams] = useSearchParams()
-  const [searchText, setSearchText] = useState('')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const filters = useMemo(() => Object.fromEntries(params.entries()), [params])
-  const { data = [], isLoading, error, refetch } = usePsychologists(filters)
+
+  const apiFilters = useMemo(() => {
+    const out = {}
+    if (filters.especialidad) out.especialidad = filters.especialidad
+    if (filters.modalidad) out.modalidad = filters.modalidad
+    if (filters.comuna) out.comuna = filters.comuna
+    if (filters.orden === 'rating' || filters.orden === 'precio') out.orden = filters.orden
+    return out
+  }, [filters])
+
+  const { data = [], isLoading, error, refetch } = usePsychologists(apiFilters)
 
   const update = (k, v) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v); else next.delete(k)
     setParams(next, { replace: true })
+    setVisibleCount(PAGE_SIZE)
   }
 
   const clearAll = () => {
-    setSearchText('')
     setParams(new URLSearchParams(), { replace: true })
+    setVisibleCount(PAGE_SIZE)
   }
 
+  // Enfoques disponibles dinámicamente desde los perfiles reales
+  const availableEnfoques = useMemo(() => {
+    const set = new Set()
+    for (const p of data){
+      for (const e of p.enfoques || []){
+        if (String(e || '').trim()) set.add(String(e).trim())
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [data])
+
   const filteredData = useMemo(() => {
-    const q = normalize(searchText.trim())
-    if (!q) return data
-    return data.filter(p => {
-      const haystack = normalize([
-        p.nombre,
-        p.bio,
-        p.comuna,
-        ...(p.especialidades || []),
-        ...(p.enfoques || []),
-      ].join(' '))
-      return haystack.includes(q)
-    })
-  }, [data, searchText])
+    let list = data.slice()
+    const q = normalize((filters.q || '').trim())
+    const enfoque = normalize(filters.enfoque || '')
+    const precioMax = Number(filters.precioMax || 0)
+
+    if (q) {
+      list = list.filter(p => {
+        const haystack = normalize([
+          p.nombre,
+          p.titulo,
+          p.formacion,
+          p.bio,
+          p.comuna,
+          ...(p.especialidades || []),
+          ...(p.enfoques || []),
+        ].join(' '))
+        return haystack.includes(q)
+      })
+    }
+    if (enfoque) {
+      list = list.filter(p => (p.enfoques || []).some(e => normalize(e) === enfoque))
+    }
+    if (precioMax > 0) {
+      list = list.filter(p => {
+        const minP = Math.min(
+          ...(p.duraciones || []).map(d => Number(d.precio ?? p.precio_base ?? 0)).filter(n => n > 0),
+          Number(p.precio_base || Infinity)
+        )
+        return Number.isFinite(minP) && minP <= precioMax
+      })
+    }
+    return list
+  }, [data, filters.q, filters.enfoque, filters.precioMax])
+
+  const paginatedData = filteredData.slice(0, visibleCount)
 
   const activeFilters = [
+    filters.q && { key: 'q', label: `Búsqueda: "${filters.q}"` },
     filters.especialidad && { key: 'especialidad', label: `Especialidad: ${filters.especialidad}` },
+    filters.enfoque && { key: 'enfoque', label: `Enfoque: ${filters.enfoque}` },
     filters.modalidad && { key: 'modalidad', label: `Modalidad: ${filters.modalidad}` },
     filters.comuna && { key: 'comuna', label: `Comuna: ${filters.comuna}` },
+    filters.precioMax && { key: 'precioMax', label: `Hasta $${Number(filters.precioMax).toLocaleString('es-CL')}` },
   ].filter(Boolean)
 
   return (
     <div className="container py-8 sm:py-10">
-      {/* Encabezado */}
       <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#0E8C94]">Directorio clínico</span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-surface-fg mt-1">Psicólogos de Centro Ser y Hacer</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold text-surface-fg mt-1">Encuentra a tu psicólogo</h1>
           <p className="text-sm text-surface-muted mt-1">
-            Filtra por especialidad, modalidad o comuna y revisa horarios en tiempo real.
+            Compara perfiles, consulta los horarios libres de los próximos días y reserva en un clic.
           </p>
         </div>
         {!isLoading && !error && (
@@ -72,15 +124,15 @@ export default function Psicologos(){
         )}
       </div>
 
-      <div className="grid lg:grid-cols-[280px_1fr] gap-6 items-start">
-        {/* Panel de filtros */}
-        <aside className="card p-5 lg:sticky lg:top-24 space-y-4" aria-label="Filtros de búsqueda">
+      <div className="grid xl:grid-cols-[270px_1fr] gap-6 items-start">
+        {/* Panel lateral de filtros persistidos en URL */}
+        <aside className="card p-5 xl:sticky xl:top-24 space-y-4" aria-label="Filtros de búsqueda">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-sm text-surface-fg flex items-center gap-2">
+            <h2 className="font-sans font-bold text-sm text-surface-fg flex items-center gap-2">
               <SlidersHorizontal size={16} className="text-brand" aria-hidden="true" />
               Filtrar profesionales
             </h2>
-            {(activeFilters.length > 0 || searchText) && (
+            {activeFilters.length > 0 && (
               <button type="button" onClick={clearAll} className="text-xs font-semibold text-[#0E8C94] hover:underline">
                 Limpiar
               </button>
@@ -88,16 +140,16 @@ export default function Psicologos(){
           </div>
 
           <div>
-            <label htmlFor="f-search" className="label">Buscar por nombre o tema</label>
+            <label htmlFor="f-search" className="label">Nombre, especialidad o motivo</label>
             <div className="relative">
               <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 id="f-search"
                 type="search"
                 className="input pl-10"
-                value={searchText}
-                onChange={e => setSearchText(e.target.value)}
-                placeholder="Ej. ansiedad, EMDR, nombre..."
+                value={filters.q || ''}
+                onChange={e => update('q', e.target.value)}
+                placeholder="Ej. ansiedad, EMDR, trauma..."
               />
             </div>
           </div>
@@ -109,6 +161,16 @@ export default function Psicologos(){
               {ESPECIALIDADES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
+
+          {availableEnfoques.length > 0 && (
+            <div>
+              <label htmlFor="f-enfoque" className="label">Enfoque terapéutico</label>
+              <select id="f-enfoque" className="input" value={filters.enfoque || ''} onChange={e => update('enfoque', e.target.value)}>
+                <option value="">Todos los enfoques</option>
+                {availableEnfoques.map(e => <option key={e} value={e}>{e}</option>)}
+              </select>
+            </div>
+          )}
 
           <div>
             <label htmlFor="f-mod" className="label">Modalidad</label>
@@ -126,6 +188,14 @@ export default function Psicologos(){
             </select>
           </div>
 
+          <div>
+            <label htmlFor="f-precio" className="label">Rango de valor</label>
+            <select id="f-precio" className="input" value={filters.precioMax || ''} onChange={e => update('precioMax', e.target.value)}>
+              <option value="">Cualquier valor</option>
+              {PRECIOS_MAX.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+          </div>
+
           <div className="pt-2 border-t border-surface-border">
             <div className="label flex items-center gap-1.5">
               <ArrowUpDown size={14} className="text-surface-muted" aria-hidden="true" />
@@ -138,7 +208,7 @@ export default function Psicologos(){
                 aria-pressed={filters.orden === 'rating'}
                 className={`btn text-xs py-2 ${filters.orden === 'rating' ? 'btn-brand' : 'btn-outline'}`}
               >
-                Mejor evaluados
+                Relevancia
               </button>
               <button
                 type="button"
@@ -152,7 +222,7 @@ export default function Psicologos(){
           </div>
         </aside>
 
-        {/* Resultados */}
+        {/* Listado horizontal con calendario compacto de 3 días */}
         <section className="space-y-4">
           {activeFilters.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -171,17 +241,24 @@ export default function Psicologos(){
           )}
 
           {isLoading && (
-            <div className="grid md:grid-cols-2 gap-5">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="card p-5 space-y-4 animate-pulse" aria-hidden="true">
-                  <div className="flex items-center gap-4">
-                    <div className="h-16 w-16 rounded-2xl bg-slate-200" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 bg-slate-200 rounded w-3/4" />
-                      <div className="h-3 bg-slate-100 rounded w-1/2" />
+            <div className="space-y-4">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="card p-6 grid lg:grid-cols-[1.15fr_0.85fr] gap-6 animate-pulse" aria-hidden="true">
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-4">
+                      <div className="h-16 w-16 rounded-2xl bg-slate-200" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-5 bg-slate-200 rounded w-2/3" />
+                        <div className="h-3 bg-slate-100 rounded w-1/2" />
+                      </div>
                     </div>
+                    <div className="h-12 bg-slate-100 rounded-xl" />
                   </div>
-                  <div className="h-12 bg-slate-100 rounded-xl" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="h-36 bg-slate-100 rounded-xl" />
+                    <div className="h-36 bg-slate-100 rounded-xl" />
+                    <div className="h-36 bg-slate-100 rounded-xl" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -196,15 +273,28 @@ export default function Psicologos(){
 
           {!isLoading && !error && filteredData.length === 0 && (
             <div className="card p-8 text-center space-y-3">
-              <p className="text-base font-semibold text-surface-fg">No encontramos profesionales con esos criterios</p>
-              <p className="text-sm text-surface-muted">Prueba quitando algún filtro para ver todos los horarios disponibles.</p>
+              <p className="text-base font-bold text-surface-fg">No encontramos profesionales con esos criterios</p>
+              <p className="text-sm text-surface-muted">Prueba ajustando los filtros para explorar toda nuestra agenda disponible.</p>
               <button type="button" onClick={clearAll} className="btn btn-outline">Ver todos los psicólogos</button>
             </div>
           )}
 
-          {!isLoading && !error && filteredData.length > 0 && (
-            <div className="grid md:grid-cols-2 gap-5">
-              {filteredData.map(p => <PsychCard key={p.id} p={p} />)}
+          {!isLoading && !error && paginatedData.length > 0 && (
+            <div className="space-y-4">
+              {paginatedData.map(p => (
+                <PsychCard key={p.id} p={p} variant="horizontal" />
+              ))}
+              {visibleCount < filteredData.length && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
+                    className="btn btn-outline px-6"
+                  >
+                    Cargar más profesionales ({filteredData.length - visibleCount} restantes)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

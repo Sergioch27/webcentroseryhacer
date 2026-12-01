@@ -1,0 +1,194 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { DateTime } from 'luxon'
+import { ChevronLeft, ChevronRight, Building2, Video, CalendarDays } from 'lucide-react'
+import { useSlots } from '../hooks/useSlots'
+import { useBookingStore } from '../lib/store'
+import { TZ, formatTime } from '../lib/dates'
+
+export default function CompactThreeDayCalendar({ psicologo }){
+  const navigate = useNavigate()
+  const { setPsicologo, setServicio, setFechaHoraIso } = useBookingStore()
+
+  const modalidades = Array.isArray(psicologo?.modalidades) && psicologo.modalidades.length
+    ? psicologo.modalidades
+    : ['online']
+  const [selectedModality, setSelectedModality] = useState(modalidades[0])
+  const [dayOffset, setDayOffset] = useState(0)
+
+  const defaultDur = useMemo(() => {
+    const first = psicologo?.duraciones?.[0]
+    return {
+      duracionMin: Number(first?.minutos || 50),
+      precio: Number(first?.precio ?? psicologo?.precio_base ?? 0),
+    }
+  }, [psicologo])
+
+  const today = useMemo(() => DateTime.now().setZone(TZ).startOf('day'), [])
+
+  const days = useMemo(() => {
+    return [0, 1, 2].map(i => {
+      const dt = today.plus({ days: dayOffset + i }).setLocale('es')
+      const isoDate = dt.toISODate()
+      const isToday = dt.hasSame(today, 'day')
+      const isTomorrow = dt.hasSame(today.plus({ days: 1 }), 'day')
+      return {
+        dt,
+        isoDate,
+        topLabel: isToday ? 'Hoy' : isTomorrow ? 'Mañana' : dt.toFormat('ccc').replace('.', ''),
+        dateLabel: dt.toFormat('d LLL').replace('.', ''),
+      }
+    })
+  }, [today, dayOffset])
+
+  const queryParams = useMemo(() => ({
+    from: today.plus({ days: dayOffset }).toISO(),
+    to: today.plus({ days: dayOffset + 3 }).endOf('day').toISO(),
+    duration: defaultDur.duracionMin,
+    modality: selectedModality,
+  }), [today, dayOffset, defaultDur.duracionMin, selectedModality])
+
+  const { data, isLoading, error } = useSlots(psicologo?.uid || psicologo?.id, queryParams)
+
+  const now = DateTime.now().setZone(TZ)
+  const slotsByDate = useMemo(() => {
+    const map = new Map()
+    for (const s of data?.slots || []){
+      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      if (dt <= now) continue
+      const key = dt.toISODate()
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(s)
+    }
+    return map
+  }, [data?.slots])
+
+  const handleSelectSlot = (slot) => {
+    setPsicologo(psicologo)
+    setServicio({
+      duracionMin: defaultDur.duracionMin,
+      precio: defaultDur.precio,
+      modalidad: selectedModality,
+    })
+    setFechaHoraIso(slot.start)
+    navigate(`/reservar/${psicologo.id}`)
+  }
+
+  return (
+    <div className="flex flex-col justify-between h-full gap-3">
+      {/* Cabecera: modalidad y navegación de 3 días */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {modalidades.length > 1 ? (
+            modalidades.map(m => {
+              const active = selectedModality === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedModality(m)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                    active
+                      ? 'bg-brand text-white border-brand'
+                      : 'bg-white text-surface-muted border-surface-border hover:border-brand/50'
+                  }`}
+                >
+                  {m === 'presencial' ? <Building2 size={12} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
+                  <span className="capitalize">{m}</span>
+                </button>
+              )
+            })
+          ) : (
+            <span className="text-xs font-semibold text-surface-muted inline-flex items-center gap-1">
+              <CalendarDays size={13} className="text-brand" aria-hidden="true" />
+              Próximas horas ({selectedModality})
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={dayOffset === 0}
+            onClick={() => setDayOffset(o => Math.max(0, o - 3))}
+            aria-label="3 días anteriores"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-surface-border bg-white text-surface-fg hover:border-brand disabled:opacity-35 disabled:cursor-not-allowed transition"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <button
+            type="button"
+            disabled={dayOffset >= 24}
+            onClick={() => setDayOffset(o => Math.min(24, o + 3))}
+            aria-label="3 días siguientes"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-surface-border bg-white text-surface-fg hover:border-brand disabled:opacity-35 disabled:cursor-not-allowed transition"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+
+      {/* Grilla compacta de 3 columnas */}
+      <div className="grid grid-cols-3 gap-2">
+        {days.map(day => {
+          const daySlots = slotsByDate.get(day.isoDate) || []
+          const visibleSlots = daySlots.slice(0, 4)
+          return (
+            <div key={day.isoDate} className="rounded-xl bg-[#F7FAFA] border border-surface-border/70 p-2 flex flex-col gap-1.5">
+              <div className="text-center pb-1.5 border-b border-surface-border/60">
+                <div className="text-[11px] font-bold uppercase tracking-wide text-surface-fg">{day.topLabel}</div>
+                <div className="text-[11px] text-surface-muted capitalize">{day.dateLabel}</div>
+              </div>
+
+              {isLoading ? (
+                <div className="space-y-1.5 py-1" aria-hidden="true">
+                  <div className="h-7 rounded-lg bg-slate-200/70 animate-pulse" />
+                  <div className="h-7 rounded-lg bg-slate-200/50 animate-pulse" />
+                </div>
+              ) : error ? (
+                <div className="text-[11px] text-center text-surface-muted py-3">—</div>
+              ) : visibleSlots.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {visibleSlots.map(slot => (
+                    <button
+                      key={slot.start}
+                      type="button"
+                      onClick={() => handleSelectSlot(slot)}
+                      aria-label={`Reservar con ${psicologo.nombre} el ${day.dateLabel} a las ${formatTime(slot.start)}`}
+                      className="w-full py-1.5 px-1 rounded-lg bg-white border border-brand/35 text-xs font-bold text-[#0B7A81] hover:bg-brand hover:text-white hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition"
+                    >
+                      {formatTime(slot.start)}
+                    </button>
+                  ))}
+                  {daySlots.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/psicologos/${psicologo.id}`)}
+                      className="text-[11px] font-semibold text-[#0E8C94] hover:underline pt-0.5 text-center"
+                    >
+                      +{daySlots.length - 4} más
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[11px] text-center text-slate-400 py-4">Sin horas</div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="flex items-center justify-between text-[11px] text-surface-muted pt-1">
+        <span>Hora Chile (America/Santiago)</span>
+        <button
+          type="button"
+          onClick={() => navigate(`/reservar/${psicologo.id}`)}
+          className="font-semibold text-[#0E8C94] hover:underline"
+        >
+          Ver calendario completo →
+        </button>
+      </div>
+    </div>
+  )
+}
