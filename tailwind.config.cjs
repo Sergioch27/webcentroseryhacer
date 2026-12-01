@@ -13,8 +13,8 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        display: ['"PP Hatton"', '"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['"Quicksand"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', '"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
       colors: {
         brand: {

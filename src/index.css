@@ -24,8 +24,9 @@
 
   html, body, #root { min-height: 100%; }
   body {
-    font-family: 'Quicksand', ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
-    font-weight: 500;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+    font-weight: 400;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     color: rgb(var(--surface-fg));
     /* Degradado cálido y sereno basado en Turquesa (#13B0B9), Lila (#A168DE) y Naranja suave (#E0A067) */
     background-color: #E7F3F5;
@@ -37,9 +38,9 @@
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2 {
-    font-family: 'PP Hatton', 'Cormorant Garamond', Georgia, serif;
-    letter-spacing: -0.01em;
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
     color: rgb(var(--surface-fg));
   }
 }
