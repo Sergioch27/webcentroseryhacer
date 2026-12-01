@@ -15,6 +15,7 @@ import {
 import { usePsychologist } from '../hooks/usePsychologists'
 import ReviewStars from '../components/ReviewStars'
 import ScheduleGrid from '../components/ScheduleGrid'
+import PsychologistReviews from '../components/PsychologistReviews'
 import { toPeso } from '../lib/dates'
 import { useBookingStore } from '../lib/store'
 
@@ -168,7 +169,17 @@ export default function PsicologoPerfil(){
                     Enfoques: {p.enfoques.join(' · ')}
                   </p>
                 )}
-                {p.ratingCount > 0 && <ReviewStars value={p.ratingAvg || 0} count={p.ratingCount || 0} />}
+                <div className="pt-0.5">
+                  <a href="#valoraciones" className="inline-flex items-center gap-2 hover:opacity-80 transition">
+                    {p.ratingCount > 0 ? (
+                      <ReviewStars value={p.ratingAvg || 0} count={p.ratingCount || 0} size="md" />
+                    ) : (
+                      <span className="text-xs font-semibold text-[#0E8C94] underline underline-offset-2">
+                        Sé el primero en valorar su atención
+                      </span>
+                    )}
+                  </a>
+                </div>
                 <div className="pt-1 flex flex-wrap gap-2">
                   {p.modalidades?.includes('presencial') && (
                     <span className="badge">
@@ -249,13 +260,16 @@ export default function PsicologoPerfil(){
             </div>
           )}
 
+          {/* Valoraciones verificadas de pacientes */}
+          <PsychologistReviews psicologo={p} />
+
           {/* Política de cancelación */}
           <div className="card p-5 bg-[#FAFDFD] flex items-start gap-3 text-sm">
             <Info size={18} className="text-brand shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1">
               <div className="font-bold text-surface-fg">Política de cancelación y reprogramación</div>
               <p className="text-surface-muted leading-relaxed">
-                Puedes cancelar o reprogramar tu sesión con al menos 24 horas de anticipación para evitar cobros asociados.
+                Si necesitas cancelar o reprogramar tu sesión, coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
               </p>
             </div>
           </div>

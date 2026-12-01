@@ -39,7 +39,9 @@ export default function Confirmacion(){
           <a href={icsUrl} download={`reserva-${reservaId}.ics`} className="btn btn-outline">Agregar a calendario (.ics)</a>
           <Link to="/psicologos" className="btn btn-brand">Volver al directorio</Link>
         </div>
-        <div className="mt-4 text-sm text-surface-muted">¿Quieres gestionar tus reservas? <Link to="/mi-cuenta" className="text-brand hover:underline">Crea tu cuenta</Link>.</div>
+        <div className="mt-4 text-sm text-surface-muted">
+          ¿Necesitas reprogramar o cancelar tu sesión? Coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
+        </div>
       </div>
     </div>
   )

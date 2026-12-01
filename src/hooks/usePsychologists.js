@@ -16,3 +16,10 @@ export function usePsychologist(id){
   })
 }
 
+export function usePsychologistReviews(id){
+  return useQuery({
+    queryKey: ['psicologo-reviews', id],
+    queryFn: () => Api.getReviews(id),
+    enabled: !!id,
+  })
+}

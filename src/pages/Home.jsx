@@ -224,7 +224,7 @@ export default function Home(){
               ¿Cómo funciona la cancelación?
             </div>
             <p className="text-surface-muted leading-relaxed">
-              Puedes solicitar cancelación o reprogramación con al menos 24 horas de anticipación para evitar cobros asociados.
+              Si necesitas cancelar o reprogramar, coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
             </p>
           </div>
         </div>

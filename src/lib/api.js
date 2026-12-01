@@ -52,12 +52,12 @@ async function http(path, options = {}){
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json'
   }
-  const isPublicGet = method === 'GET' && path.startsWith('/api/public/')
+  const isPublic = path.startsWith('/api/public/')
   const res = await fetch(url, {
     ...options,
     method,
     headers,
-    credentials: isPublicGet ? 'omit' : 'include',
+    credentials: isPublic ? 'omit' : 'include',
   })
   if (!res.ok) {
     let message = `Error ${res.status}`
@@ -94,6 +94,21 @@ export const Api = {
     if (!id) throw new Error('Identificador de profesional requerido.')
     const data = await http(`/api/public/psicologos/${encodeURIComponent(id)}`, { method: 'GET' })
     return normalizePsychologist(data?.item || data)
+  },
+  async getReviews(id){
+    if (!id) throw new Error('Identificador de profesional requerido.')
+    const data = await http(`/api/public/psicologos/${encodeURIComponent(id)}/reviews`, { method: 'GET' })
+    return {
+      summary: data?.summary || { ratingAvg: 0, ratingCount: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }, topTags: [] },
+      items: Array.isArray(data?.items) ? data.items : [],
+    }
+  },
+  async createReview(id, payload){
+    if (!id) throw new Error('Identificador de profesional requerido.')
+    return http(`/api/public/psicologos/${encodeURIComponent(id)}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
   async getSlots({ psicologoUid, from, to, duration, modality }){
     if (!psicologoUid) throw new Error('Identificador de profesional requerido.')

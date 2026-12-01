@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { CalendarCheck, Menu, X, UserCircle2, ShieldCheck } from 'lucide-react'
+import { CalendarCheck, Menu, X, ShieldCheck } from 'lucide-react'
 import Home from './pages/Home'
 import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
@@ -26,21 +26,15 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-surface-border/80">
-      <div className="container flex items-center justify-between py-3 gap-4">
-        <Link to="/" className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-lg">
-          <img src={LOGO_URL} alt="Centro Ser y Hacer" className="h-9 w-auto object-contain" />
+      <div className="container flex items-center justify-between py-2.5 sm:py-3 gap-4">
+        <Link to="/" className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-lg shrink-0">
+          <img src={LOGO_URL} alt="Centro Ser y Hacer" className="h-12 sm:h-14 md:h-16 w-auto object-contain" />
         </Link>
 
         <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-7 text-sm">
           <NavLink to="/" end className={navClass}>Inicio</NavLink>
           <NavLink to="/psicologos" className={navClass}>Psicólogos</NavLink>
           <NavLink to="/ayuda" className={navClass}>Preguntas frecuentes</NavLink>
-          <NavLink to="/mi-cuenta" className={navClass}>
-            <span className="inline-flex items-center gap-1.5">
-              <UserCircle2 size={16} aria-hidden="true" />
-              Mi reserva
-            </span>
-          </NavLink>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -67,7 +61,6 @@ function Header() {
         <nav aria-label="Navegación móvil" className="md:hidden border-t border-surface-border bg-white px-4 py-3 space-y-1">
           <NavLink to="/" end onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Inicio</NavLink>
           <NavLink to="/psicologos" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Directorio de psicólogos</NavLink>
-          <NavLink to="/mi-cuenta" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Mi reserva</NavLink>
           <NavLink to="/ayuda" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Preguntas frecuentes</NavLink>
         </nav>
       )}

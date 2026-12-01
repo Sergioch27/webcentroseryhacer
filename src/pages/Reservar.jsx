@@ -418,7 +418,7 @@ export default function Reservar(){
             <div className="card p-4 bg-white text-xs text-surface-muted flex items-start gap-2.5">
               <ShieldCheck size={16} className="text-secondary shrink-0 mt-0.5" aria-hidden="true" />
               <p className="leading-relaxed">
-                ¿Necesitas cambiar tu hora después? Podrás solicitar cancelación o reprogramación con al menos 24 horas de anticipación.
+                ¿Necesitas cambiar tu hora después? Coordina la reprogramación o cancelación directamente con tu psicólogo con al menos 24 horas de anticipación.
               </p>
             </div>
           </aside>

@@ -58,7 +58,13 @@ export default function PsychCard({ p }){
               <p className="text-xs sm:text-sm text-surface-muted mt-0.5">Psicología Clínica</p>
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-muted">
-              {p.ratingCount > 0 && <ReviewStars value={p.ratingAvg || 0} count={p.ratingCount || 0} />}
+              {p.ratingCount > 0 ? (
+                <ReviewStars value={p.ratingAvg || 0} count={p.ratingCount || 0} size="sm" />
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 text-[#0B7A81] px-2 py-0.5 text-[11px] font-semibold">
+                  Nuevo en el equipo
+                </span>
+              )}
               {p.comuna && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin size={13} className="text-accent shrink-0" aria-hidden="true" />
