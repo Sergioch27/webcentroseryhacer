@@ -1,0 +1,10 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /
+
+# No redirigir archivos o directorios reales (JS, CSS, imágenes, favicon)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Enviar todas las rutas SPA (/pago/resultado, /gestionar/:id, /psicologos/:id, etc.) a index.html
+RewriteRule ^ index.html [QSA,L]

@@ -12,8 +12,11 @@ import {
   FileText,
   Download,
   ShieldCheck,
+  CreditCard,
+  History,
+  Lock,
 } from 'lucide-react'
-import { Api } from '../lib/api'
+import { Api, submitTransbankPostForm } from '../lib/api'
 import SlotPicker from '../components/SlotPicker'
 import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
 import { showToast } from '../components/Toast'
@@ -81,6 +84,22 @@ export default function GestionarReserva(){
     }
   }
 
+  const handleRetryPayment = async () => {
+    try {
+      setBusyAction('retry-payment')
+      const res = await Api.retryPayment(reservaId, urlToken || undefined)
+      if (res?.payment?.url && res?.payment?.token) {
+        submitTransbankPostForm(res.payment.url, res.payment.token)
+        return
+      }
+      throw new Error('No se recibió el enlace de pago de Transbank.')
+    } catch (e) {
+      showToast(e.message || 'No se pudo iniciar el reintento de pago.', 'error')
+    } finally {
+      setBusyAction('')
+    }
+  }
+
   const handleDownloadPdf = async () => {
     try {
       setBusyAction('pdf')
@@ -107,10 +126,18 @@ export default function GestionarReserva(){
   if (error || !booking) {
     return (
       <div className="container py-14 max-w-xl">
-        <div role="alert" className="card p-6 text-center space-y-4 border-red-200 bg-red-50">
-          <h1 className="text-xl font-bold text-red-900">Enlace de gestión no disponible</h1>
-          <p className="text-sm text-red-800">{error || 'No encontramos esta reserva.'}</p>
-          <Link to="/psicologos" className="btn btn-outline">Volver al directorio</Link>
+        <div role="alert" className="card p-6 sm:p-8 text-center space-y-4 border-red-200 bg-white">
+          <div className="h-12 w-12 rounded-2xl bg-red-50 text-red-600 mx-auto flex items-center justify-center">
+            <Lock size={22} aria-hidden="true" />
+          </div>
+          <h1 className="text-xl font-bold text-surface-fg">Enlace de gestión protegido</h1>
+          <p className="text-sm text-surface-muted leading-relaxed">
+            {error || 'No encontramos esta reserva o el enlace no incluye su clave de acceso privada.'}
+          </p>
+          <p className="text-xs text-surface-muted">
+            Por tu privacidad clínica, abre esta página directamente desde los botones <strong>«Ver mi reserva»</strong> o <strong>«Reagendar mi hora»</strong> de tu correo de confirmación.
+          </p>
+          <Link to="/psicologos" className="btn btn-brand">Volver al directorio</Link>
         </div>
       </div>
     )
@@ -118,6 +145,8 @@ export default function GestionarReserva(){
 
   const isCancelled = booking.bookingStatus === 'cancelada'
   const isRescheduled = booking.bookingStatus === 'reprogramada'
+  const isConfirmed = booking.bookingStatus === 'confirmada' || isRescheduled
+  const isPendingPayment = booking.bookingStatus === 'pendiente_pago' || booking.bookingStatus === 'expirada'
   const draft = booking.dteDraft || null
 
   const icsUrl = booking.inicioIso
@@ -144,21 +173,29 @@ export default function GestionarReserva(){
       <div className="card overflow-hidden">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
         <div className="p-6 sm:p-8 space-y-6">
-          {/* Cabecera con estado */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+          {/* Cabecera con sello de acceso verificado */}
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DFF5F6] border border-[#13B0B9]/40 text-[#07595F] px-3 py-1">
+                  <ShieldCheck size={13} aria-hidden="true" />
+                  Acceso privado verificado
+                </span>
                 {isCancelled ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 text-red-700 px-3 py-1">
-                    <XCircle size={13} aria-hidden="true" /> Reserva cancelada
+                    <XCircle size={13} aria-hidden="true" /> Cancelada
                   </span>
                 ) : isRescheduled ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EFE6FB] border border-[#A168DE]/40 text-[#552691] px-3 py-1">
-                    <CalendarClock size={13} aria-hidden="true" /> Hora reagendada y confirmada
+                    <CalendarClock size={13} aria-hidden="true" /> Hora reagendada
+                  </span>
+                ) : isConfirmed ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1">
+                    <CheckCircle2 size={13} aria-hidden="true" /> Confirmada y pagada
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1">
-                    <CheckCircle2 size={13} aria-hidden="true" /> Reserva confirmada
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 px-3 py-1">
+                    <Clock size={13} aria-hidden="true" /> Pendiente de pago
                   </span>
                 )}
               </div>
@@ -166,30 +203,30 @@ export default function GestionarReserva(){
                 Gestión de tu consulta
               </h1>
               <p className="text-sm text-surface-muted">
-                Acceso directo sin contraseña mediante tu enlace seguro de Centro Ser y Hacer.
+                Revisa tu cita, descarga el comprobante o reagenda tu horario sin necesidad de crear cuenta ni contraseña.
               </p>
             </div>
-            <div className="text-left sm:text-right">
-              <span className="text-xs text-surface-muted block">Código</span>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-left sm:text-right shrink-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-surface-muted block">Código de orden</span>
               <span className="font-mono text-sm font-bold text-surface-fg">{booking.orderId || booking.id}</span>
             </div>
           </div>
 
-          {/* Detalles de la cita */}
-          <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 rounded-2xl bg-[#EAF5F6]/70 border border-[#13B0B9]/30 p-5 text-sm">
+          {/* Ficha de cita */}
+          <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 rounded-2xl bg-[#EAF5F6]/80 border border-[#13B0B9]/35 p-5 text-sm">
             <div>
               <dt className="text-xs font-semibold text-surface-muted">Profesional</dt>
               <dd className="font-bold text-surface-fg mt-0.5">{booking.psicologoNombre || 'Psicólogo asignado'}</dd>
             </div>
             <div>
               <dt className="text-xs font-semibold text-surface-muted">Fecha y hora (America/Santiago)</dt>
-              <dd className="font-bold text-surface-fg capitalize mt-0.5">
+              <dd className="font-bold text-[#07595F] capitalize mt-0.5">
                 {formatDate(booking.inicioIso)} · {formatTime(booking.inicioIso)}
                 {booking.finIso ? ` – ${formatTime(booking.finIso)}` : ''}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold text-surface-muted">Modalidad</dt>
+              <dt className="text-xs font-semibold text-surface-muted">Modalidad y duración</dt>
               <dd className="font-bold text-surface-fg capitalize mt-0.5 inline-flex items-center gap-1.5">
                 {booking.servicio?.modalidad === 'presencial'
                   ? <Building2 size={14} className="text-[#0D8E96]" aria-hidden="true" />
@@ -204,8 +241,11 @@ export default function GestionarReserva(){
               </div>
             )}
             <div>
-              <dt className="text-xs font-semibold text-surface-muted">Monto pagado</dt>
-              <dd className="font-extrabold text-surface-fg mt-0.5">{toPeso(booking.monto)}</dd>
+              <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
+              <dd className="font-extrabold text-surface-fg mt-0.5">
+                {toPeso(booking.monto)}
+                {booking.paymentStatus === 'aprobado' ? ' (Pagado)' : ''}
+              </dd>
             </div>
             {booking.ubicacion && booking.servicio?.modalidad === 'presencial' && (
               <div>
@@ -213,41 +253,59 @@ export default function GestionarReserva(){
                 <dd className="font-semibold text-surface-fg mt-0.5">{booking.ubicacion}</dd>
               </div>
             )}
+            {booking.payment?.authorizationCode && (
+              <div>
+                <dt className="text-xs font-semibold text-surface-muted">Autorización Webpay</dt>
+                <dd className="font-mono font-bold text-surface-fg mt-0.5">{booking.payment.authorizationCode}</dd>
+              </div>
+            )}
           </dl>
 
-          {/* Barra de acciones principales */}
-          {!isCancelled && (
-            <div className="flex flex-wrap items-center gap-3">
-              {booking.canReschedule && (
-                <button
-                  type="button"
-                  onClick={() => { setShowReschedule(v => !v); setConfirmCancel(false) }}
-                  className="btn btn-brand"
-                >
-                  <CalendarClock size={16} aria-hidden="true" />
-                  {showReschedule ? 'Cerrar calendario' : 'Reagendar mi hora'}
-                </button>
-              )}
-              {icsUrl && (
-                <a href={icsUrl} download={`reserva-${booking.orderId || reservaId}.ics`} className="btn btn-outline">
-                  <CalendarPlus size={16} aria-hidden="true" />
-                  Agregar a calendario (.ics)
-                </a>
-              )}
-              {booking.canCancel && (
-                <button
-                  type="button"
-                  onClick={() => { setConfirmCancel(v => !v); setShowReschedule(false) }}
-                  className="btn btn-outline text-red-700 border-red-300 hover:bg-red-50 hover:border-red-400"
-                >
-                  Cancelar reserva
-                </button>
-              )}
-            </div>
-          )}
+          {/* Acciones */}
+          <div className="flex flex-wrap items-center gap-3">
+            {booking.canRetryPayment && (isPendingPayment || isCancelled) && (
+              <button
+                type="button"
+                disabled={busyAction === 'retry-payment'}
+                onClick={handleRetryPayment}
+                className="btn btn-brand"
+              >
+                <CreditCard size={16} aria-hidden="true" />
+                {busyAction === 'retry-payment' ? 'Abriendo Webpay…' : 'Completar o reintentar pago'}
+              </button>
+            )}
 
-          {/* Aviso de política 24 h si ya está dentro de la ventana */}
-          {!isCancelled && !booking.canReschedule && (
+            {isConfirmed && booking.canReschedule && (
+              <button
+                type="button"
+                onClick={() => { setShowReschedule(v => !v); setConfirmCancel(false) }}
+                className="btn btn-brand"
+              >
+                <CalendarClock size={16} aria-hidden="true" />
+                {showReschedule ? 'Cerrar calendario' : 'Reagendar mi hora'}
+              </button>
+            )}
+
+            {isConfirmed && icsUrl && (
+              <a href={icsUrl} download={`reserva-${booking.orderId || reservaId}.ics`} className="btn btn-outline">
+                <CalendarPlus size={16} aria-hidden="true" />
+                Agregar a calendario (.ics)
+              </a>
+            )}
+
+            {isConfirmed && booking.canCancel && (
+              <button
+                type="button"
+                onClick={() => { setConfirmCancel(v => !v); setShowReschedule(false) }}
+                className="btn btn-outline text-red-700 border-red-300 hover:bg-red-50 hover:border-red-400"
+              >
+                Cancelar reserva
+              </button>
+            )}
+          </div>
+
+          {/* Aviso de política 24 h */}
+          {isConfirmed && !booking.canReschedule && (
             <div className="rounded-xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm text-amber-950 flex items-start gap-2.5">
               <Clock size={17} className="text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
@@ -261,7 +319,7 @@ export default function GestionarReserva(){
             <div className="rounded-2xl border-2 border-red-300 bg-red-50 p-5 space-y-3">
               <div className="font-bold text-red-900">¿Confirmas que deseas cancelar esta hora?</div>
               <p className="text-xs sm:text-sm text-red-800">
-                Al cancelar, el horario quedará liberado inmediatamente y se notificará a tu psicólogo.
+                Al cancelar, el horario quedará liberado inmediatamente y notificaremos a tu psicólogo.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -279,13 +337,13 @@ export default function GestionarReserva(){
             </div>
           )}
 
-          {/* Panel interactivo de reagendamiento */}
+          {/* Reagendamiento interactivo */}
           {showReschedule && booking.canReschedule && (
-            <div className="rounded-2xl border-2 border-[#0D8E96]/40 bg-white p-5 space-y-4">
+            <div className="rounded-2xl border-2 border-[#0D8E96]/45 bg-white p-5 space-y-4">
               <div>
                 <h2 className="text-lg font-bold text-surface-fg">Elige una nueva fecha y hora</h2>
                 <p className="text-xs sm:text-sm text-surface-muted">
-                  Tu pago ya confirmado se mantiene válido para el nuevo horario que elijas con {booking.psicologoNombre}.
+                  Tu pago ya confirmado se mantiene válido para el nuevo horario con {booking.psicologoNombre}.
                 </p>
               </div>
               <SlotPicker
@@ -295,7 +353,7 @@ export default function GestionarReserva(){
                 onChange={setSelectedNewIso}
               />
               {selectedNewIso && (
-                <div className="rounded-xl bg-[#DFF5F6] border border-[#13B0B9]/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl bg-[#DFF5F6] border border-[#13B0B9]/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-sm text-[#07595F]">
                     Nuevo horario seleccionado:{' '}
                     <strong className="capitalize">{formatDate(selectedNewIso)} a las {formatTime(selectedNewIso)}</strong>
@@ -313,13 +371,34 @@ export default function GestionarReserva(){
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-surface-muted">
+          {/* Historial resumido */}
+          {booking.timeline?.length > 0 && (
+            <div className="pt-4 border-t border-slate-200 space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wide text-surface-muted flex items-center gap-1.5">
+                <History size={14} className="text-[#0D8E96]" aria-hidden="true" />
+                Historial de tu reserva
+              </div>
+              <ul className="space-y-1.5 text-xs text-surface-muted">
+                {booking.timeline.map((ev, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#0D8E96] mt-1.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      <strong className="text-surface-fg capitalize">{ev.to.replace(/_/g, ' ')}</strong>
+                      {ev.reason ? ` — ${ev.reason}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-surface-muted">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck size={15} className="text-[#0D8E96]" aria-hidden="true" />
+              <Lock size={14} className="text-[#0D8E96]" aria-hidden="true" />
               Enlace privado único · No compartas esta URL con terceros
             </span>
             <Link to="/psicologos" className="font-bold text-[#0B7C84] hover:underline">
-              Ver otros psicólogos
+              Ver directorio de psicólogos
             </Link>
           </div>
         </div>
@@ -356,6 +435,11 @@ export default function GestionarReserva(){
               </button>
             )}
           </div>
+          {draft.items?.[0]?.descripcion && (
+            <p className="text-xs text-surface-muted bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+              {draft.items[0].descripcion}
+            </p>
+          )}
         </section>
       )}
     </div>

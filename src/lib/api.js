@@ -199,6 +199,14 @@ export const Api = {
       headers: { 'X-SYH-Access-Token': token },
     })
   },
+  async retryPayment(id, explicitToken){
+    const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
+    if (!token) throw new Error('Enlace de reserva inválido o sin token de seguridad.')
+    return http(`/api/public/reservas/${encodeURIComponent(id)}/reintentar-pago`, {
+      method: 'POST',
+      headers: { 'X-SYH-Access-Token': token },
+    })
+  },
   async rescheduleBooking(id, nuevoInicioIso, explicitToken){
     const token = explicitToken || sessionStorage.getItem(`patientAccess:${id}`)
     if (!token) throw new Error('Enlace de gestión inválido o sin token.')

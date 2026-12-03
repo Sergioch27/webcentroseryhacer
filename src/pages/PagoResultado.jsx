@@ -15,24 +15,31 @@ import {
   Copy,
   Check,
   Download,
+  CreditCard,
+  ShieldCheck,
 } from 'lucide-react'
-import { Api } from '../lib/api'
+import { Api, submitTransbankPostForm } from '../lib/api'
 import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
 import { showToast } from '../components/Toast'
+
+const MAX_POLL_ATTEMPTS = 15
 
 export default function PagoResultado(){
   const [params] = useSearchParams()
   const [state, setState] = useState('verifying') // verifying | confirmed | rejected | abandoned | expired | reconciliation | error
   const [message, setMessage] = useState('Verificando tu pago directamente con Transbank…')
+  const [attemptNum, setAttemptNum] = useState(1)
   const [booking, setBooking] = useState(null)
   const [copied, setCopied] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
+  const [retryingPayment, setRetryingPayment] = useState(false)
 
   const reservaId = params.get('ref') || sessionStorage.getItem('patientPendingId') || ''
   const urlToken = params.get('t') || ''
   const effectiveToken = urlToken || (reservaId ? sessionStorage.getItem(`patientAccess:${reservaId}`) || '' : '')
 
   const verify = useCallback(async (attempt = 0) => {
+    setAttemptNum(attempt + 1)
     if (!reservaId) {
       setState('error')
       setMessage('No encontramos una reserva pendiente en este enlace o navegador.')
@@ -47,25 +54,25 @@ export default function PagoResultado(){
         sessionStorage.removeItem('syhBookingIdemp')
         sessionStorage.removeItem('patientRequest')
         setState('confirmed')
-        setMessage('Tu pago fue aprobado y tu hora quedó confirmada.')
+        setMessage('Tu pago fue aprobado por Transbank y tu hora quedó confirmada.')
         return 'done'
       }
 
       if (data.paymentStatus === 'rechazado') {
         setState('rejected')
-        setMessage(data.payment?.reason || 'El pago fue rechazado por tu banco o Webpay. El horario fue liberado y no se realizó ningún cargo.')
+        setMessage(data.payment?.reason || 'El pago fue rechazado por tu banco o Webpay. No se realizó ningún cargo y puedes reintentar ahora mismo.')
         return 'done'
       }
 
       if (data.paymentStatus === 'abandonado' || data.bookingStatus === 'cancelada') {
         setState('abandoned')
-        setMessage(data.payment?.reason || 'El pago fue cancelado o abandonado antes de completarse. El horario volvió a quedar disponible.')
+        setMessage(data.payment?.reason || 'El pago fue cancelado o abandonado antes de completarse. Puedes reintentar el pago si el horario sigue libre.')
         return 'done'
       }
 
       if (data.bookingStatus === 'expirada' || data.status === 'expired') {
         setState('expired')
-        setMessage('El tiempo de reserva temporal expiró antes de completar el pago. Puedes elegir un nuevo horario.')
+        setMessage('El tiempo de reserva temporal expiró antes de completar el pago. Puedes reintentar si el horario sigue disponible o elegir otro.')
         return 'done'
       }
 
@@ -73,23 +80,23 @@ export default function PagoResultado(){
         setState('reconciliation')
         setMessage(
           data.payment?.reason ||
-          'Estamos conciliando el resultado de tu pago con Transbank. Tu horario permanece resguardado.'
+          'Estamos conciliando el resultado de tu pago con Transbank. Tu horario permanece resguardado para evitar cualquier conflicto.'
         )
         return 'done'
       }
 
-      if (attempt < 15) {
+      if (attempt + 1 < MAX_POLL_ATTEMPTS) {
         setState('verifying')
         setMessage('Esperando confirmación final de Transbank…')
         return 'retry'
       }
 
       setState('reconciliation')
-      setMessage('Aún no recibimos el cierre definitivo desde Transbank. Guarda tu código de referencia y vuelve a verificar en unos segundos.')
+      setMessage('Aún no recibimos el cierre definitivo desde Transbank. Tu horario sigue resguardado; guarda tu código de referencia y vuelve a verificar.')
       return 'done'
     } catch (e) {
       setState('error')
-      setMessage(e.message || 'No pudimos verificar tu pago por un error de comunicación.')
+      setMessage(e.message || 'No pudimos verificar tu pago por un error de comunicación temporal.')
       return 'done'
     }
   }, [reservaId, urlToken])
@@ -114,6 +121,22 @@ export default function PagoResultado(){
     ? `/gestionar/${encodeURIComponent(reservaId)}?t=${encodeURIComponent(effectiveToken)}`
     : `/gestionar/${encodeURIComponent(reservaId)}`
   const fullManageUrl = `${window.location.origin}${managePath}`
+
+  const handleRetryPayment = async () => {
+    try {
+      setRetryingPayment(true)
+      const res = await Api.retryPayment(reservaId, effectiveToken || undefined)
+      if (res?.payment?.url && res?.payment?.token) {
+        submitTransbankPostForm(res.payment.url, res.payment.token)
+        return
+      }
+      throw new Error('No se recibió el enlace de pago de Transbank.')
+    } catch (err) {
+      showToast(err.message || 'No se pudo iniciar el reintento de pago.', 'error')
+    } finally {
+      setRetryingPayment(false)
+    }
+  }
 
   const handleCopyLink = async () => {
     try {
@@ -158,10 +181,13 @@ export default function PagoResultado(){
     : null
 
   const draft = booking?.dteDraft || null
+  const showPaymentRetryButton =
+    ['rejected', 'abandoned', 'expired'].includes(state) &&
+    booking?.canRetryPayment !== false &&
+    Boolean(effectiveToken)
 
   return (
     <div className="container py-10 sm:py-14 max-w-3xl space-y-6">
-      {/* Estado principal + detalle de reserva */}
       <div className="card overflow-hidden">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
         <div className="p-6 sm:p-8 space-y-6">
@@ -193,26 +219,31 @@ export default function PagoResultado(){
             )}
 
             <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-bold text-surface-fg">
-                {state === 'verifying' && 'Verificando tu pago…'}
-                {state === 'confirmed' && '¡Reserva confirmada!'}
-                {state === 'rejected' && 'Pago no autorizado'}
-                {state === 'abandoned' && 'Pago cancelado'}
-                {state === 'expired' && 'Reserva temporal expirada'}
-                {state === 'reconciliation' && 'Pago en verificación'}
-                {state === 'error' && 'No pudimos verificar tu reserva'}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-bold text-surface-fg">
+                  {state === 'verifying' && 'Verificando tu pago…'}
+                  {state === 'confirmed' && '¡Reserva confirmada!'}
+                  {state === 'rejected' && 'Pago no autorizado'}
+                  {state === 'abandoned' && 'Pago cancelado'}
+                  {state === 'expired' && 'Reserva temporal expirada'}
+                  {state === 'reconciliation' && 'Pago en conciliación'}
+                  {state === 'error' && 'Error de verificación'}
+                </h1>
+                {state === 'verifying' && (
+                  <span className="badge text-xs">Consulta {attemptNum}/{MAX_POLL_ATTEMPTS}</span>
+                )}
+              </div>
               <p role={state === 'error' || state === 'rejected' ? 'alert' : 'status'} className="text-sm text-surface-muted leading-relaxed">
                 {message}
               </p>
             </div>
           </div>
 
-          {/* Ficha completa de la reserva (se muestra siempre que exista booking) */}
+          {/* Resumen completo de la reserva y transacción */}
           {booking && (
-            <dl className="grid sm:grid-cols-2 gap-4 rounded-2xl bg-[#EAF5F6]/70 border border-[#13B0B9]/30 p-5 text-sm">
+            <dl className="grid sm:grid-cols-2 gap-4 rounded-2xl bg-[#EAF5F6]/80 border border-[#13B0B9]/35 p-5 text-sm">
               <div>
-                <dt className="text-xs font-semibold text-surface-muted">Código de reserva</dt>
+                <dt className="text-xs font-semibold text-surface-muted">Código de orden</dt>
                 <dd className="font-mono font-bold text-surface-fg mt-0.5">{booking.orderId || booking.id}</dd>
               </div>
               {booking.psicologoNombre && (
@@ -244,10 +275,10 @@ export default function PagoResultado(){
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-surface-muted">Valor</dt>
+                <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
                 <dd className="font-extrabold text-surface-fg mt-0.5">
                   {toPeso(booking.monto)}
-                  {booking.payment?.modo === 'INTEGRACION' ? ' (Pago de pruebas)' : ''}
+                  {booking.payment?.modo === 'INTEGRACION' ? ' (Ambiente de pruebas)' : ''}
                 </dd>
               </div>
               {booking.payment?.authorizationCode && (
@@ -256,17 +287,24 @@ export default function PagoResultado(){
                   <dd className="font-mono font-bold text-surface-fg mt-0.5">{booking.payment.authorizationCode}</dd>
                 </div>
               )}
+              {booking.payment?.cardLast4 && (
+                <div>
+                  <dt className="text-xs font-semibold text-surface-muted">Tarjeta</dt>
+                  <dd className="font-mono font-semibold text-surface-fg mt-0.5">•••• {booking.payment.cardLast4}</dd>
+                </div>
+              )}
             </dl>
           )}
 
           {/* Enlace personal tipo RedSalud (sin contraseña) */}
           {state === 'confirmed' && effectiveToken && (
-            <div className="rounded-2xl bg-[#EFE6FB]/50 border border-[#A168DE]/35 p-4 space-y-2.5">
-              <div className="text-sm font-bold text-[#552691]">
-                Tu enlace personal para ver o reagendar esta hora (sin contraseña)
+            <div className="rounded-2xl bg-[#EFE6FB]/60 border border-[#A168DE]/40 p-4 space-y-2.5">
+              <div className="text-sm font-bold text-[#552691] flex items-center gap-1.5">
+                <ShieldCheck size={16} aria-hidden="true" />
+                Enlace privado para ver o reagendar tu hora (sin contraseña)
               </div>
               <p className="text-xs text-surface-muted">
-                Guarda este enlace o revisa tu correo de confirmación: te permite ver tu cita o reagendarla en línea hasta 24 horas antes sin necesidad de crear cuenta.
+                También enviamos este acceso a tu correo electrónico. Úsalo cuando quieras consultar tu cita o reagendar hasta 24 horas antes.
               </p>
               <div className="flex flex-col sm:flex-row gap-2">
                 <Link to={managePath} className="btn btn-brand text-xs sm:text-sm">
@@ -281,25 +319,40 @@ export default function PagoResultado(){
             </div>
           )}
 
-          {/* Acciones */}
+          {/* Acciones contextuales según resultado de Transbank */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
+            {showPaymentRetryButton && (
+              <button
+                type="button"
+                disabled={retryingPayment}
+                onClick={handleRetryPayment}
+                className="btn btn-brand"
+              >
+                <CreditCard size={16} aria-hidden="true" />
+                {retryingPayment ? 'Abriendo Webpay…' : 'Reintentar pago ahora'}
+              </button>
+            )}
+
             {state === 'confirmed' && icsUrl && (
               <a href={icsUrl} download={`reserva-${booking.orderId || reservaId}.ics`} className="btn btn-outline">
                 <CalendarPlus size={16} aria-hidden="true" />
                 Agregar a calendario (.ics)
               </a>
             )}
+
             {(state === 'reconciliation' || state === 'error') && reservaId && (
               <button type="button" onClick={() => { setState('verifying'); verify(0) }} className="btn btn-brand">
                 <RefreshCw size={16} aria-hidden="true" />
-                Volver a verificar
+                Volver a verificar con Transbank
               </button>
             )}
+
             {booking?.psicologoUid && ['rejected', 'abandoned', 'expired'].includes(state) && (
-              <Link to={`/reservar/${booking.psicologoUid}`} className="btn btn-brand">
+              <Link to={`/reservar/${booking.psicologoUid}`} className="btn btn-outline">
                 Elegir otro horario
               </Link>
             )}
+
             {state !== 'verifying' && (
               <Link to="/psicologos" className="btn btn-outline">
                 Volver al directorio
@@ -309,7 +362,7 @@ export default function PagoResultado(){
         </div>
       </div>
 
-      {/* Borrador DTE 41 si la reserva fue confirmada */}
+      {/* Borrador DTE 41 */}
       {state === 'confirmed' && draft && (
         <section className="card p-6 space-y-4 border-amber-300">
           <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-2.5 text-amber-950">
@@ -341,6 +394,12 @@ export default function PagoResultado(){
               </button>
             )}
           </div>
+
+          {draft.items?.[0]?.descripcion && (
+            <p className="text-xs text-surface-muted bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+              {draft.items[0].descripcion}
+            </p>
+          )}
 
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm space-y-1">
             <div className="flex justify-between text-surface-muted">

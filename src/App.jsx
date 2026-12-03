@@ -168,11 +168,24 @@ export default function App(){
           <Route path="/confirmacion/:reservaId" element={<Confirmacion />} />
           <Route path="/gestionar/:reservaId" element={<GestionarReserva />} />
           <Route path="/pago/resultado" element={<PagoResultado />} />
+          <Route path="/pago-resultado" element={<PagoResultado />} />
           <Route path="/reserva/resumen" element={<ResumenReserva />} />
           <Route path="/mi-cuenta" element={<MiCuenta />} />
           <Route path="/ayuda" element={<FAQ />} />
           <Route path="/terminos" element={<Legales view="terminos" />} />
           <Route path="/privacidad" element={<Legales view="privacidad" />} />
+          <Route
+            path="*"
+            element={
+              <div className="container py-16 max-w-lg text-center">
+                <div className="card p-8 space-y-4">
+                  <h1 className="text-2xl font-bold text-surface-fg">Página no encontrada</h1>
+                  <p className="text-sm text-surface-muted">El enlace que abriste no existe o ya no está disponible.</p>
+                  <Link to="/psicologos" className="btn btn-brand">Ir al directorio de psicólogos</Link>
+                </div>
+              </div>
+            }
+          />
         </Routes>
       </main>
       <Footer />
