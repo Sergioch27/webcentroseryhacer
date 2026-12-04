@@ -296,6 +296,26 @@ export default function PagoResultado(){
             </dl>
           )}
 
+          {/* Ficha de ingreso automática si es primera vez */}
+          {state === 'confirmed' && booking?.intakeUrl && (
+            <div className="rounded-2xl bg-[#F5F0FC] border-2 border-[#A168DE]/45 p-4 sm:p-5 space-y-2.5">
+              <div className="text-sm font-extrabold text-[#552691]">
+                Paso recomendado antes de tu primera consulta
+              </div>
+              <p className="text-xs sm:text-sm text-surface-muted leading-relaxed">
+                Como es tu primera atención con <strong>{booking.psicologoNombre}</strong>, completa tu <strong>ficha de ingreso clínica</strong> para que tu psicólogo conozca tus antecedentes antes de la sesión.
+              </p>
+              <a
+                href={booking.intakeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn bg-[#7C3AED] text-white hover:bg-[#6D28D9] text-xs sm:text-sm"
+              >
+                Completar ficha de ingreso ahora
+              </a>
+            </div>
+          )}
+
           {/* Enlace personal tipo RedSalud (sin contraseña) */}
           {state === 'confirmed' && effectiveToken && (
             <div className="rounded-2xl bg-[#EFE6FB]/60 border border-[#A168DE]/40 p-4 space-y-2.5">
@@ -333,10 +353,24 @@ export default function PagoResultado(){
               </button>
             )}
 
+            {state === 'confirmed' && booking?.meetingUrl && (
+              <a href={booking.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-brand">
+                <Video size={16} aria-hidden="true" />
+                Abrir sala Google Meet
+              </a>
+            )}
+
+            {state === 'confirmed' && booking?.googleCalendarUrl && (
+              <a href={booking.googleCalendarUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
+                <CalendarPlus size={16} aria-hidden="true" />
+                Guardar en Google Calendar
+              </a>
+            )}
+
             {state === 'confirmed' && icsUrl && (
               <a href={icsUrl} download={`reserva-${booking.orderId || reservaId}.ics`} className="btn btn-outline">
                 <CalendarPlus size={16} aria-hidden="true" />
-                Agregar a calendario (.ics)
+                Descargar calendario (.ics)
               </a>
             )}
 

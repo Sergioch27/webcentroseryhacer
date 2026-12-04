@@ -261,8 +261,35 @@ export default function GestionarReserva(){
             )}
           </dl>
 
+          {/* Ficha de ingreso si es paciente de primera vez */}
+          {isConfirmed && booking.intakeUrl && (
+            <div className="rounded-2xl bg-[#F5F0FC] border-2 border-[#A168DE]/45 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-sm font-extrabold text-[#552691]">Ficha de ingreso clínica (primera vez)</div>
+                <p className="text-xs text-surface-muted">
+                  Completa tu ficha antes de la consulta para que {booking.psicologoNombre} prepare tu sesión.
+                </p>
+              </div>
+              <a
+                href={booking.intakeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn bg-[#7C3AED] text-white hover:bg-[#6D28D9] text-xs sm:text-sm shrink-0"
+              >
+                Completar ficha de ingreso
+              </a>
+            </div>
+          )}
+
           {/* Acciones */}
           <div className="flex flex-wrap items-center gap-3">
+            {isConfirmed && booking.meetingUrl && (
+              <a href={booking.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-brand">
+                <Video size={16} aria-hidden="true" />
+                Unirse a Google Meet
+              </a>
+            )}
+
             {booking.canRetryPayment && (isPendingPayment || isCancelled) && (
               <button
                 type="button"
@@ -286,10 +313,17 @@ export default function GestionarReserva(){
               </button>
             )}
 
+            {isConfirmed && booking.googleCalendarUrl && (
+              <a href={booking.googleCalendarUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
+                <CalendarPlus size={16} aria-hidden="true" />
+                Guardar en Google Calendar
+              </a>
+            )}
+
             {isConfirmed && icsUrl && (
               <a href={icsUrl} download={`reserva-${booking.orderId || reservaId}.ics`} className="btn btn-outline">
                 <CalendarPlus size={16} aria-hidden="true" />
-                Agregar a calendario (.ics)
+                Descargar (.ics)
               </a>
             )}
 
