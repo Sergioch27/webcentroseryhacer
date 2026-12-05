@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { DateTime } from 'luxon'
 import { Clock, CalendarDays, Sunrise, Sun, Moon, AlertCircle, Sparkles } from 'lucide-react'
 import { useSlots } from '../hooks/useSlots'
-import { formatDate, formatTime, TZ } from '../lib/dates'
+import { formatDate, formatTime, getTimezoneLabel } from '../lib/dates'
+import { useTimezoneStore } from '../lib/timezoneStore'
 import MonthCalendar from './MonthCalendar'
+import TimezoneBanner from './TimezoneBanner'
 
-function groupByPeriod(slots){
+function groupByPeriod(slots, zone){
   const morning = []
   const afternoon = []
   const evening = []
   for (const s of slots){
-    const hour = DateTime.fromISO(s.start, { zone: TZ }).hour
+    const hour = DateTime.fromISO(s.start).setZone(zone).hour
     if (hour < 12) morning.push(s)
     else if (hour < 18) afternoon.push(s)
     else evening.push(s)
@@ -23,10 +25,11 @@ function groupByPeriod(slots){
 }
 
 export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
-  const today = useMemo(() => DateTime.now().setZone(TZ).startOf('day'), [])
-  const selectedDate = value ? DateTime.fromISO(value, { zone: TZ }).toISODate() : null
+  const { displayTimezone } = useTimezoneStore()
+  const today = useMemo(() => DateTime.now().setZone(displayTimezone).startOf('day'), [displayTimezone])
+  const selectedDate = value ? DateTime.fromISO(value).setZone(displayTimezone).toISODate() : null
   const [month, setMonth] = useState(() =>
-    value ? DateTime.fromISO(value, { zone: TZ }).startOf('month') : today.startOf('month')
+    value ? DateTime.fromISO(value).setZone(displayTimezone).startOf('month') : today.startOf('month')
   )
   const [pickedDate, setPickedDate] = useState(() => selectedDate || today.toISODate())
 
@@ -41,31 +44,31 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
     modality: servicio?.modalidad,
   })
 
-  const now = DateTime.now().setZone(TZ)
+  const now = DateTime.now().setZone(displayTimezone)
 
   const slotsByDate = useMemo(() => {
     const acc = {}
     for (const s of data?.slots || []){
-      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      const dt = DateTime.fromISO(s.start).setZone(displayTimezone)
       if (dt <= now) continue
       const d = dt.toISODate()
       acc[d] = acc[d] || []
       acc[d].push(s)
     }
     return acc
-  }, [data?.slots])
+  }, [data?.slots, displayTimezone])
 
   const blockedByDate = useMemo(() => {
     const acc = {}
     for (const s of data?.blockedSlots || []){
-      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      const dt = DateTime.fromISO(s.start).setZone(displayTimezone)
       if (dt <= now) continue
       const d = dt.toISODate()
       acc[d] = acc[d] || []
       acc[d].push(s)
     }
     return acc
-  }, [data?.blockedSlots])
+  }, [data?.blockedSlots, displayTimezone])
 
   const availableDates = useMemo(() => new Set(Object.keys(slotsByDate)), [slotsByDate])
   const sortedAvailableDates = useMemo(() => Array.from(availableDates).sort(), [availableDates])
@@ -74,7 +77,7 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
   useEffect(() => {
     if (selectedDate) {
       setPickedDate(selectedDate)
-      const valMonth = DateTime.fromISO(selectedDate, { zone: TZ }).startOf('month')
+      const valMonth = DateTime.fromISO(selectedDate, { zone: displayTimezone }).startOf('month')
       if (valMonth.isValid && !valMonth.hasSame(month, 'month')) {
         setMonth(valMonth)
       }
@@ -97,7 +100,7 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
     return (blockedByDate[pickedDate] || []).slice().sort((a, b) => a.start.localeCompare(b.start))
   }, [blockedByDate, pickedDate])
 
-  const periods = useMemo(() => groupByPeriod(dayAvailable), [dayAvailable])
+  const periods = useMemo(() => groupByPeriod(dayAvailable, displayTimezone), [dayAvailable, displayTimezone])
 
   if (!servicio) {
     return (
@@ -121,11 +124,13 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
         </div>
       )}
 
+      <TimezoneBanner compact />
+
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-surface-muted">
         <span>Selecciona un día marcado con punto turquesa y luego elige tu horario.</span>
         <span className="inline-flex items-center gap-1 font-medium">
           <Clock size={13} className="text-brand" aria-hidden="true" />
-          America/Santiago
+          {getTimezoneLabel(displayTimezone)}
         </span>
       </div>
 
@@ -133,10 +138,10 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
         {/* Calendario mensual */}
         <div className="rounded-2xl border border-surface-border bg-[#FAFDFD] p-4">
           <MonthCalendar
-            value={pickedDate ? DateTime.fromISO(pickedDate, { zone: TZ }).toISO() : null}
+            value={pickedDate ? DateTime.fromISO(pickedDate, { zone: displayTimezone }).toISO() : null}
             availableDates={availableDates}
             onChange={(iso) => {
-              const d = DateTime.fromISO(iso, { zone: TZ }).startOf('day')
+              const d = DateTime.fromISO(iso, { zone: displayTimezone }).startOf('day')
               if (d < today) return
               setPickedDate(d.toISODate())
             }}
@@ -150,7 +155,7 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-surface-border/70">
             <div className="text-sm sm:text-base font-bold text-surface-fg capitalize flex items-center gap-2">
               <CalendarDays size={17} className="text-brand shrink-0" aria-hidden="true" />
-              {pickedDate ? formatDate(pickedDate) : 'Selecciona un día'}
+              {pickedDate ? formatDate(pickedDate, displayTimezone) : 'Selecciona un día'}
             </div>
             {!isLoading && dayAvailable.length > 0 && (
               <span className="text-xs font-semibold text-[#0B7A81] bg-brand/10 px-2.5 py-0.5 rounded-full">
@@ -193,7 +198,7 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
                                 : 'bg-white border-brand/30 text-[#0B7A81] hover:bg-brand hover:text-white hover:border-brand'
                             }`}
                           >
-                            {formatTime(s.start)}
+                            {formatTime(s.start, displayTimezone)}
                           </button>
                         )
                       })}
@@ -214,7 +219,7 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
                   className="btn btn-outline text-xs"
                 >
                   <Sparkles size={14} className="text-brand" aria-hidden="true" />
-                  Ir al próximo día con horas ({formatDate(sortedAvailableDates[0])})
+                  Ir al próximo día con horas ({formatDate(sortedAvailableDates[0], displayTimezone)})
                 </button>
               ) : (
                 <div className="space-y-2">

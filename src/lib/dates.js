@@ -1,21 +1,70 @@
 import { DateTime, Interval } from 'luxon'
 
-export const TZ = 'America/Santiago'
+export const CHILE_TZ = 'America/Santiago'
+export const TZ = CHILE_TZ
 
-export function now(){ return DateTime.now().setZone(TZ) }
+const CHILE_ZONES = new Set([
+  'America/Santiago',
+  'Chile/Continental',
+  'America/Punta_Arenas',
+  'Pacific/Easter',
+  'Chile/EasterIsland',
+])
 
-export function toISO(dt){
-  return (typeof dt === 'string' ? DateTime.fromISO(dt, { zone: TZ }) : dt).toISO()
+export function detectUserTimezone(){
+  try {
+    const raw = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (!raw) return CHILE_TZ
+    if (raw === 'Chile/Continental') return CHILE_TZ
+    const test = DateTime.now().setZone(raw)
+    return test.isValid ? raw : CHILE_TZ
+  } catch {
+    return CHILE_TZ
+  }
 }
 
-export function formatDate(dt){
-  const d = typeof dt === 'string' ? DateTime.fromISO(dt, { zone: TZ }) : dt
-  return d.setZone(TZ).toFormat('dd/LL/yyyy')
+export function isChileTimezone(zone = detectUserTimezone()){
+  return CHILE_ZONES.has(String(zone || CHILE_TZ))
 }
 
-export function formatTime(dt){
-  const d = typeof dt === 'string' ? DateTime.fromISO(dt, { zone: TZ }) : dt
-  return d.setZone(TZ).toFormat('HH:mm')
+export function getTimezoneCity(zone = CHILE_TZ){
+  const z = String(zone || CHILE_TZ)
+  if (z === 'America/Santiago' || z === 'Chile/Continental') return 'Chile'
+  const parts = z.split('/')
+  const rawCity = parts[parts.length - 1] || z
+  return rawCity.replace(/_/g, ' ')
+}
+
+export function getTimezoneLabel(zone = CHILE_TZ){
+  const z = String(zone || CHILE_TZ)
+  const dt = DateTime.now().setZone(z)
+  const offset = dt.isValid ? dt.toFormat('ZZZZ') : 'GMT-3'
+  const city = getTimezoneCity(z)
+  return `${city} (${offset})`
+}
+
+export function now(zone = TZ){ return DateTime.now().setZone(zone) }
+
+export function toISO(dt, zone = TZ){
+  return (typeof dt === 'string' ? DateTime.fromISO(dt, { zone }) : dt).toISO()
+}
+
+export function formatDate(dt, zone = TZ){
+  const d = typeof dt === 'string' ? DateTime.fromISO(dt, { zone }) : dt
+  return d.setZone(zone).toFormat('dd/LL/yyyy')
+}
+
+export function formatTime(dt, zone = TZ){
+  const d = typeof dt === 'string' ? DateTime.fromISO(dt, { zone }) : dt
+  return d.setZone(zone).toFormat('HH:mm')
+}
+
+export function formatTimeWithChileRef(iso, zone = TZ){
+  const local = formatTime(iso, zone)
+  if (!zone || zone === CHILE_TZ || zone === 'Chile/Continental') {
+    return { local, chile: null }
+  }
+  return { local, chile: formatTime(iso, CHILE_TZ) }
 }
 
 export function addMinutes(dt, minutes){

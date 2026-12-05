@@ -16,10 +16,12 @@ import {
 import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
+import TimezoneBanner from '../components/TimezoneBanner'
 import { useBookingStore } from '../lib/store'
+import { useTimezoneStore } from '../lib/timezoneStore'
 import { validateBooking } from '../lib/validation'
 import { showToast } from '../components/Toast'
-import { toPeso } from '../lib/dates'
+import { toPeso, getTimezoneLabel } from '../lib/dates'
 import { Api, submitTransbankPostForm } from '../lib/api'
 
 const STEPS = [
@@ -41,6 +43,7 @@ export default function Reservar(){
   } = useBookingStore()
   const [step, setStep] = useState(() => (servicio && fechaHoraIso ? 3 : servicio ? 2 : 1))
   const [isPaying, setIsPaying] = useState(false)
+  const { displayTimezone, isOutsideChile } = useTimezoneStore()
 
   useEffect(() => {
     if (p) setPsicologo(p)
@@ -62,13 +65,22 @@ export default function Reservar(){
     )
   }, [p])
 
-  // Si solo existe una combinación de servicio o ninguna seleccionada aún, autoselecciona la primera para agilizar el calendario
+  // Si solo existe una combinación o el paciente está fuera de Chile y existe modalidad online, preseleccionar para agilizar
   useEffect(() => {
-    if (!servicio && servicios.length === 1) {
+    if (servicio || !servicios.length) return
+    if (servicios.length === 1) {
       setServicio(servicios[0])
       setStep(prev => Math.max(prev, 2))
+      return
     }
-  }, [servicio, servicios, setServicio])
+    if (isOutsideChile) {
+      const onlineOption = servicios.find(s => s.modalidad === 'online')
+      if (onlineOption) {
+        setServicio(onlineOption)
+        setStep(prev => Math.max(prev, 2))
+      }
+    }
+  }, [servicio, servicios, setServicio, isOutsideChile])
 
   const goToReview = () => {
     const errors = validateBooking({ servicio, fechaHoraIso, paciente })
@@ -187,11 +199,13 @@ export default function Reservar(){
                 )}
                 <span className="inline-flex items-center gap-1">
                   <Clock size={14} className="text-brand" aria-hidden="true" />
-                  Zona horaria America/Santiago
+                  Zona horaria: {getTimezoneLabel(displayTimezone)}
                 </span>
               </p>
             </div>
           </div>
+
+          <TimezoneBanner />
 
           {/* Indicador de pasos */}
           <nav aria-label="Progreso de reserva" className="card p-3 sm:p-4">
@@ -269,7 +283,14 @@ export default function Reservar(){
                           {isPresencial ? <Building2 size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-bold text-surface-fg capitalize">{s.modalidad}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-surface-fg capitalize">{s.modalidad}</span>
+                            {isOutsideChile && s.modalidad === 'online' && (
+                              <span className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2 py-0.5 text-[10px] font-bold">
+                                Recomendado
+                              </span>
+                            )}
+                          </div>
                           <div className="text-xs text-surface-muted">Sesión de {s.duracionMin} minutos</div>
                         </div>
                       </div>

@@ -4,16 +4,20 @@ import { DateTime } from 'luxon'
 import { ChevronLeft, ChevronRight, Building2, Video, CalendarDays } from 'lucide-react'
 import { useSlots } from '../hooks/useSlots'
 import { useBookingStore } from '../lib/store'
-import { TZ, formatTime } from '../lib/dates'
+import { formatTime, getTimezoneLabel } from '../lib/dates'
+import { useTimezoneStore } from '../lib/timezoneStore'
 
 export default function CompactThreeDayCalendar({ psicologo }){
   const navigate = useNavigate()
   const { setPsicologo, setServicio, setFechaHoraIso } = useBookingStore()
+  const { displayTimezone, isOutsideChile } = useTimezoneStore()
 
   const modalidades = Array.isArray(psicologo?.modalidades) && psicologo.modalidades.length
     ? psicologo.modalidades
     : ['online']
-  const [selectedModality, setSelectedModality] = useState(modalidades[0])
+  const [selectedModality, setSelectedModality] = useState(() =>
+    isOutsideChile && modalidades.includes('online') ? 'online' : modalidades[0]
+  )
   const [dayOffset, setDayOffset] = useState(0)
 
   const defaultDur = useMemo(() => {
@@ -24,7 +28,7 @@ export default function CompactThreeDayCalendar({ psicologo }){
     }
   }, [psicologo])
 
-  const today = useMemo(() => DateTime.now().setZone(TZ).startOf('day'), [])
+  const today = useMemo(() => DateTime.now().setZone(displayTimezone).startOf('day'), [displayTimezone])
 
   const days = useMemo(() => {
     return [0, 1, 2].map(i => {
@@ -50,18 +54,18 @@ export default function CompactThreeDayCalendar({ psicologo }){
 
   const { data, isLoading, error } = useSlots(psicologo?.uid || psicologo?.id, queryParams)
 
-  const now = DateTime.now().setZone(TZ)
+  const now = DateTime.now().setZone(displayTimezone)
   const slotsByDate = useMemo(() => {
     const map = new Map()
     for (const s of data?.slots || []){
-      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      const dt = DateTime.fromISO(s.start).setZone(displayTimezone)
       if (dt <= now) continue
       const key = dt.toISODate()
       if (!map.has(key)) map.set(key, [])
       map.get(key).push(s)
     }
     return map
-  }, [data?.slots])
+  }, [data?.slots, displayTimezone])
 
   const handleSelectSlot = (slot) => {
     setPsicologo(psicologo)
@@ -155,10 +159,10 @@ export default function CompactThreeDayCalendar({ psicologo }){
                       key={slot.start}
                       type="button"
                       onClick={() => handleSelectSlot(slot)}
-                      aria-label={`Reservar con ${psicologo.nombre} el ${day.dateLabel} a las ${formatTime(slot.start)}`}
+                      aria-label={`Reservar con ${psicologo.nombre} el ${day.dateLabel} a las ${formatTime(slot.start, displayTimezone)}`}
                       className="w-full min-h-[36px] py-1.5 px-1 rounded-lg bg-white border-2 border-[#0D8E96]/55 text-xs font-extrabold text-[#07595F] shadow-sm hover:bg-[#0D8E96] hover:text-white hover:border-[#0D8E96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] transition"
                     >
-                      {formatTime(slot.start)}
+                      {formatTime(slot.start, displayTimezone)}
                     </button>
                   ))}
                   {daySlots.length > 4 && (
@@ -179,8 +183,8 @@ export default function CompactThreeDayCalendar({ psicologo }){
         })}
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-surface-muted pt-1">
-        <span>Hora Chile (America/Santiago)</span>
+      <div className="flex items-center justify-between text-[11px] text-surface-muted pt-1 gap-2">
+        <span className="truncate">Hora {getTimezoneLabel(displayTimezone)}</span>
         <button
           type="button"
           onClick={() => navigate(`/reservar/${psicologo.id}`)}

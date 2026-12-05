@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { DateTime } from 'luxon'
 import { ChevronLeft, ChevronRight, Clock, CalendarDays, Sunrise, Sun, Moon, AlertCircle } from 'lucide-react'
 import { useSlots } from '../hooks/useSlots'
-import { TZ, formatTime } from '../lib/dates'
+import { formatTime, getTimezoneLabel } from '../lib/dates'
+import { useTimezoneStore } from '../lib/timezoneStore'
+import TimezoneBanner from './TimezoneBanner'
 
-function groupByPeriod(slots){
+function groupByPeriod(slots, zone){
   const morning = []
   const afternoon = []
   const evening = []
   for (const s of slots){
-    const hour = DateTime.fromISO(s.start, { zone: TZ }).hour
+    const hour = DateTime.fromISO(s.start).setZone(zone).hour
     if (hour < 12) morning.push(s)
     else if (hour < 18) afternoon.push(s)
     else evening.push(s)
@@ -22,7 +24,8 @@ function groupByPeriod(slots){
 }
 
 export default function ScheduleGrid({ psicologoUid, duration, modality, onSelect }){
-  const today = useMemo(() => DateTime.now().setZone(TZ).startOf('day'), [])
+  const { displayTimezone } = useTimezoneStore()
+  const today = useMemo(() => DateTime.now().setZone(displayTimezone).startOf('day'), [displayTimezone])
   const [weekOffset, setWeekOffset] = useState(0)
 
   // Consulta 14 días a partir de la semana actual (máx. 4 semanas adelante)
@@ -39,14 +42,14 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
 
   const { data, isLoading, error, refetch } = useSlots(psicologoUid, queryParams)
 
-  const now = DateTime.now().setZone(TZ)
+  const now = DateTime.now().setZone(displayTimezone)
 
-  // Agrupa slots disponibles futuros por fecha YYYY-MM-DD
+  // Agrupa slots disponibles futuros por fecha YYYY-MM-DD en la zona horaria activa
   const slotsByDate = useMemo(() => {
     const map = new Map()
     const rawSlots = data?.slots || []
     for (const s of rawSlots){
-      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      const dt = DateTime.fromISO(s.start).setZone(displayTimezone)
       if (dt <= now) continue
       const key = dt.toISODate()
       if (!map.has(key)) map.set(key, [])
@@ -56,20 +59,20 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
       map.set(k, arr.sort((a, b) => a.start.localeCompare(b.start)))
     }
     return map
-  }, [data?.slots])
+  }, [data?.slots, displayTimezone])
 
   const blockedByDate = useMemo(() => {
     const map = new Map()
     const rawBlocked = data?.blockedSlots || []
     for (const s of rawBlocked){
-      const dt = DateTime.fromISO(s.start, { zone: TZ })
+      const dt = DateTime.fromISO(s.start).setZone(displayTimezone)
       if (dt <= now) continue
       const key = dt.toISODate()
       if (!map.has(key)) map.set(key, [])
       map.get(key).push({ ...s, status: 'blocked' })
     }
     return map
-  }, [data?.blockedSlots])
+  }, [data?.blockedSlots, displayTimezone])
 
   // Los 7 días visibles en la tira semanal
   const weekDays = useMemo(() => {
@@ -109,7 +112,7 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
   const selectedDayObj = weekDays.find(d => d.isoDate === selectedDate) || weekDays[0]
   const activeSlots = slotsByDate.get(selectedDate) || []
   const activeBlocked = blockedByDate.get(selectedDate) || []
-  const periods = useMemo(() => groupByPeriod(activeSlots), [activeSlots])
+  const periods = useMemo(() => groupByPeriod(activeSlots, displayTimezone), [activeSlots, displayTimezone])
 
   // Verificar si hay horas en la semana siguiente dentro de los 14 días consultados
   const nextWeekHasSlots = useMemo(() => {
@@ -133,6 +136,7 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
 
   return (
     <div className="space-y-4" aria-live="polite">
+      <TimezoneBanner compact />
       {/* Navegación semanal */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -149,7 +153,7 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
           <div className="text-sm font-bold text-surface-fg capitalize">{rangeLabel}</div>
           <div className="text-[11px] text-surface-muted flex items-center justify-center gap-1">
             <Clock size={11} aria-hidden="true" />
-            Hora de Chile (America/Santiago)
+            {getTimezoneLabel(displayTimezone)}
           </div>
         </div>
 
@@ -249,10 +253,10 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
                           key={slot.start}
                           type="button"
                           onClick={() => onSelect?.(slot)}
-                          aria-label={`Reservar el ${selectedDayObj?.dt.toFormat("d 'de' LLLL")} a las ${formatTime(slot.start)}`}
+                          aria-label={`Reservar el ${selectedDayObj?.dt.toFormat("d 'de' LLLL")} a las ${formatTime(slot.start, displayTimezone)}`}
                           className="min-h-[44px] px-2.5 py-2 rounded-xl border-2 border-[#0D8E96]/55 bg-[#F2FAFA] text-sm font-extrabold text-[#07595F] hover:bg-[#0D8E96] hover:text-white hover:border-[#0D8E96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7C84] transition-all shadow-sm"
                         >
-                          {formatTime(slot.start)}
+                          {formatTime(slot.start, displayTimezone)}
                         </button>
                       ))}
                     </div>

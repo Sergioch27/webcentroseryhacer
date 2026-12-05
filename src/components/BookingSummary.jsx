@@ -1,16 +1,19 @@
 import { CalendarDays, Clock, Video, Building2, ShieldCheck, CheckCircle2 } from 'lucide-react'
-import { formatDate, formatTime, toPeso, addMinutes } from '../lib/dates'
+import { CHILE_TZ, formatDate, formatTime, toPeso, addMinutes, getTimezoneLabel } from '../lib/dates'
+import { useTimezoneStore } from '../lib/timezoneStore'
 
 function getInitials(name = ''){
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'PS'
 }
 
 export default function BookingSummary({ psicologo, servicio, fechaHoraIso }){
+  const { displayTimezone } = useTimezoneStore()
   if (!psicologo) return null
   const fin = fechaHoraIso && servicio?.duracionMin
     ? addMinutes(fechaHoraIso, servicio.duracionMin)
     : null
   const isPresencial = servicio?.modalidad === 'presencial'
+  const showChileRef = displayTimezone !== CHILE_TZ && fechaHoraIso && fin
 
   return (
     <div className="space-y-4">
@@ -63,7 +66,7 @@ export default function BookingSummary({ psicologo, servicio, fechaHoraIso }){
             Fecha
           </dt>
           <dd className="font-semibold text-surface-fg capitalize">
-            {fechaHoraIso ? formatDate(fechaHoraIso) : <span className="text-slate-400 font-normal">Por elegir</span>}
+            {fechaHoraIso ? formatDate(fechaHoraIso, displayTimezone) : <span className="text-slate-400 font-normal">Por elegir</span>}
           </dd>
         </div>
 
@@ -72,10 +75,18 @@ export default function BookingSummary({ psicologo, servicio, fechaHoraIso }){
             <Clock size={14} className="text-accent" aria-hidden="true" />
             Horario
           </dt>
-          <dd className="font-semibold text-surface-fg">
-            {fechaHoraIso && fin
-              ? `${formatTime(fechaHoraIso)} – ${formatTime(fin)}`
-              : <span className="text-slate-400 font-normal">Por elegir</span>}
+          <dd className="font-semibold text-surface-fg text-right">
+            {fechaHoraIso && fin ? (
+              <>
+                <div>{`${formatTime(fechaHoraIso, displayTimezone)} – ${formatTime(fin, displayTimezone)}`}</div>
+                <div className="text-[11px] font-normal text-surface-muted">
+                  {getTimezoneLabel(displayTimezone)}
+                  {showChileRef ? ` · ${formatTime(fechaHoraIso, CHILE_TZ)} hora Chile` : ''}
+                </div>
+              </>
+            ) : (
+              <span className="text-slate-400 font-normal">Por elegir</span>
+            )}
           </dd>
         </div>
       </dl>

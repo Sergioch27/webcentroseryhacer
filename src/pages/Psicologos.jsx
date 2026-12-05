@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { usePsychologists } from '../hooks/usePsychologists'
 import PsychCard from '../components/PsychCard'
+import TimezoneBanner from '../components/TimezoneBanner'
 
 const ESPECIALIDADES = ['Ansiedad','Estrés','Depresión','Pareja','Familia','Duelo','Autoestima','Trauma']
 const MODALIDADES = [
@@ -218,6 +219,8 @@ export default function Psicologos(){
           </div>
         </div>
       </div>
+
+      <TimezoneBanner />
 
       <div className="grid xl:grid-cols-[270px_1fr] gap-6 items-start">
         {/* Panel lateral de filtros */}
