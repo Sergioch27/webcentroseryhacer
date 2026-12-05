@@ -88,11 +88,11 @@ export default function Home(){
             </div>
 
             <h1 className="text-[25px] sm:text-3xl md:text-[32px] lg:text-[38px] xl:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
-              Encuentra a tu psicólogo y reserva tu hora en minutos
+              Encuentra al profesional que mejor se adapte a tus necesidades.
             </h1>
 
             <p className="text-sm sm:text-[15px] lg:text-base text-slate-700 max-w-xl mx-auto leading-relaxed">
-              Atención psicológica <strong className="font-semibold text-surface-fg">presencial en boxes cómodos</strong> y <strong className="font-semibold text-surface-fg">online por videollamada</strong>. Consulta disponibilidad real en horario de Chile (<span className="font-medium">America/Santiago</span>).
+              Agenda tu sesión psicológica <strong className="font-semibold text-surface-fg">presencial u online</strong> de manera fácil, rápida y segura.
             </p>
 
             <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5 text-xs sm:text-[13px] text-surface-fg pt-0.5">
