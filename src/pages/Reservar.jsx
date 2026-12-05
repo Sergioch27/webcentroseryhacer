@@ -366,7 +366,7 @@ export default function Reservar(){
                     </span>
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-surface-fg">Particular / Isapre</div>
-                      <div className="text-[11px] text-surface-muted">Pago Webpay + boleta electrónica</div>
+                      <div className="text-[11px] text-surface-muted">Pago Webpay + boleta reembolsable</div>
                     </div>
                   </button>
 
@@ -435,8 +435,14 @@ export default function Reservar(){
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="text-base font-extrabold text-surface-fg">{toPeso(s.precio)}</div>
-                        {active && <span className="text-[11px] font-semibold text-[#0B7A81]">Seleccionado</span>}
+                        {isFonasa ? (
+                          <div className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2.5 py-0.5 text-xs font-bold">
+                            Bono FONASA
+                          </div>
+                        ) : (
+                          <div className="text-base font-extrabold text-surface-fg">{toPeso(s.precio)}</div>
+                        )}
+                        {active && <div className="text-[11px] font-semibold text-[#0B7A81] mt-0.5">Seleccionado</div>}
                       </div>
                     </button>
                   )
@@ -727,19 +733,27 @@ export default function Reservar(){
               <div className="flex items-center gap-3 mb-4">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold bg-brand text-white">4</span>
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">Confirmar y pagar</h2>
-                  <p className="text-xs text-surface-muted">Verifica que el horario y los datos estén correctos antes de ir al pago.</p>
+                  <h2 className="text-base sm:text-lg font-bold text-surface-fg">
+                    {isFonasa ? 'Confirmar reserva con Bono FONASA' : 'Confirmar y pagar'}
+                  </h2>
+                  <p className="text-xs text-surface-muted">
+                    {isFonasa
+                      ? 'Verifica que el horario, tus datos y el bono adjunto estén correctos antes de enviar.'
+                      : 'Verifica que el horario y los datos estén correctos antes de ir al pago.'}
+                  </p>
                 </div>
               </div>
 
               <div className="rounded-2xl bg-[#FAFDFD] border border-surface-border p-4">
-                <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} />
+                <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} isFonasa={isFonasa} />
               </div>
 
               <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-xs text-surface-muted flex items-center gap-1.5">
                   <Lock size={14} className="text-brand shrink-0" aria-hidden="true" />
-                  Conexión cifrada · Tu horario se reserva al iniciar el pago
+                  {isFonasa
+                    ? 'Sin cobro en Webpay · Se validará tu bono FONASA adjunto'
+                    : 'Conexión cifrada · Tu horario se reserva al iniciar el pago'}
                 </span>
                 <button
                   type="button"
@@ -760,7 +774,7 @@ export default function Reservar(){
           {/* Barra lateral fija con resumen */}
           <aside className="space-y-4 lg:sticky lg:top-24">
             <div className="card p-5">
-              <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} />
+              <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} isFonasa={isFonasa} />
             </div>
             <div className="card p-4 bg-white text-xs text-surface-muted flex items-start gap-2.5">
               <ShieldCheck size={16} className="text-secondary shrink-0 mt-0.5" aria-hidden="true" />

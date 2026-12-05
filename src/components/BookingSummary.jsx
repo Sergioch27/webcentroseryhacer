@@ -6,7 +6,7 @@ function getInitials(name = ''){
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'PS'
 }
 
-export default function BookingSummary({ psicologo, servicio, fechaHoraIso }){
+export default function BookingSummary({ psicologo, servicio, fechaHoraIso, isFonasa = false }){
   const { displayTimezone } = useTimezoneStore()
   if (!psicologo) return null
   const fin = fechaHoraIso && servicio?.duracionMin
@@ -91,17 +91,32 @@ export default function BookingSummary({ psicologo, servicio, fechaHoraIso }){
         </div>
       </dl>
 
-      {/* Total */}
-      <div className="pt-3 border-t border-surface-border/70 flex items-center justify-between">
-        <span className="text-sm font-medium text-surface-muted">Total a pagar</span>
-        <span className="text-xl font-extrabold text-surface-fg">
-          {servicio?.precio ? toPeso(servicio.precio) : '—'}
+      {/* Total / Medio de pago */}
+      <div className="pt-3 border-t border-surface-border/70 flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-surface-muted">
+          {isFonasa ? 'Medio de pago' : 'Total a pagar'}
         </span>
+        {isFonasa ? (
+          <div className="text-right">
+            <span className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/40 px-2.5 py-0.5 text-xs font-bold">
+              Bono FONASA (MLE)
+            </span>
+            <div className="text-[11px] text-surface-muted mt-0.5">Valor según tu tramo en Mi Fonasa</div>
+          </div>
+        ) : (
+          <span className="text-xl font-extrabold text-surface-fg">
+            {servicio?.precio ? toPeso(servicio.precio) : '—'}
+          </span>
+        )}
       </div>
 
       <div className="rounded-xl bg-[#F0FAFB] border border-brand/20 px-3 py-2.5 text-xs text-[#0B7A81] flex items-start gap-2">
         <ShieldCheck size={15} className="shrink-0 mt-0.5 text-brand" aria-hidden="true" />
-        <span>Pago seguro. Recibirás tu comprobante y detalles de acceso por correo electrónico.</span>
+        <span>
+          {isFonasa
+            ? 'Sin cobro en Webpay. Tu hora se reservará al enviar tu bono FONASA adjunto.'
+            : 'Pago seguro. Recibirás tu boleta electrónica reembolsable en Isapre y detalles de acceso por correo.'}
+        </span>
       </div>
     </div>
   )
