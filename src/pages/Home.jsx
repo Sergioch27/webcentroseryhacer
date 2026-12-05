@@ -48,53 +48,71 @@ export default function Home(){
 
   return (
     <div>
-      {/* Hero banner con ilustración "Dos perfiles, una espiral" e identidad Ser y Hacer */}
-      <section className="relative overflow-hidden border-b border-slate-300/80 min-h-[480px] sm:min-h-[540px] flex items-center">
-        <img
-          src={heroBannerImg}
-          alt="Ilustración Centro Ser y Hacer: dos perfiles conectados por una espiral"
-          className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none"
-          loading="eager"
-        />
-        {/* Velo sutil que deja ver ambos perfiles y la espiral asegurando contraste WCAG */}
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-white/45 to-white/80"
-          aria-hidden="true"
-        />
+      {/* Hero banner responsive: art-directed para móvil, tablet, laptop y pantallas ultra-anchas */}
+      <section className="relative overflow-hidden border-b border-slate-300/80 bg-gradient-to-r from-[#CBECEF] via-[#F7F2E9] to-[#EAE0F8]">
+        {/* MÓVIL (< md): ilustración completa en relación 16:10 / 16:9 sin recortar los perfiles */}
+        <div className="md:hidden relative w-full aspect-[16/10] sm:aspect-[16/9] overflow-hidden bg-[#F7F2E9]">
+          <img
+            src={heroBannerImg}
+            alt="Ilustración Centro Ser y Hacer: dos perfiles conectados por una espiral"
+            className="h-full w-full object-cover object-center select-none pointer-events-none"
+            loading="eager"
+          />
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#EEF4F7] via-[#EEF4F7]/55 to-transparent"
+            aria-hidden="true"
+          />
+        </div>
 
-        <div className="container relative z-10 py-10 md:py-14">
-          <div className="max-w-3xl mx-auto text-center rounded-3xl bg-white/75 backdrop-blur-md border border-white/80 shadow-xl px-6 py-7 sm:px-10 sm:py-9 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-brand/25 text-[#0B7A81] px-3.5 py-1.5 text-xs font-semibold shadow-sm">
-              <ShieldCheck size={15} className="text-brand" aria-hidden="true" />
+        {/* TABLET / DESKTOP (>= md): ilustración centrada con tope 1680px para que nunca se corte en monitores grandes */}
+        <div className="hidden md:block pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="relative h-full w-full max-w-[1680px] mx-auto">
+            <img
+              src={heroBannerImg}
+              alt=""
+              className="h-full w-full object-cover object-center select-none"
+              loading="eager"
+            />
+            {/* Fundido lateral sutil en pantallas >1680px */}
+            <div className="hidden 2xl:block absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#CBECEF] to-transparent" />
+            <div className="hidden 2xl:block absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#EAE0F8] to-transparent" />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-white/30 to-white/75" />
+        </div>
+
+        <div className="container relative z-10 -mt-7 sm:-mt-10 pb-8 md:mt-0 md:py-10 lg:py-14 xl:py-16 md:min-h-[470px] lg:min-h-[540px] xl:min-h-[600px] flex flex-col justify-between">
+          <div className="max-w-xl lg:max-w-2xl mx-auto text-center rounded-2xl sm:rounded-3xl bg-white/88 md:bg-white/74 backdrop-blur-md border border-white/85 shadow-xl px-5 py-6 sm:px-8 sm:py-7 lg:px-10 lg:py-8 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-brand/25 text-[#0B7A81] px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold shadow-sm">
+              <ShieldCheck size={14} className="text-brand shrink-0" aria-hidden="true" />
               <span>Agenda clínica en línea · Confirmación inmediata</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
+            <h1 className="text-[25px] sm:text-3xl md:text-[32px] lg:text-[38px] xl:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
               Encuentra a tu psicólogo y reserva tu hora en minutos
             </h1>
 
-            <p className="text-base text-slate-700 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-sm sm:text-[15px] lg:text-base text-slate-700 max-w-xl mx-auto leading-relaxed">
               Atención psicológica <strong className="font-semibold text-surface-fg">presencial en boxes cómodos</strong> y <strong className="font-semibold text-surface-fg">online por videollamada</strong>. Consulta disponibilidad real en horario de Chile (<span className="font-medium">America/Santiago</span>).
             </p>
 
-            <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm text-surface-fg pt-1">
-              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
-                <Building2 size={15} className="text-brand" aria-hidden="true" />
-                Boxes equipados en Providencia
+            <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5 text-xs sm:text-[13px] text-surface-fg pt-0.5">
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-2.5 sm:px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Building2 size={14} className="text-brand shrink-0" aria-hidden="true" />
+                Boxes en Providencia
               </span>
-              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
-                <Video size={15} className="text-secondary" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-2.5 sm:px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Video size={14} className="text-secondary shrink-0" aria-hidden="true" />
                 Sesiones online seguras
               </span>
-              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
-                <Clock size={15} className="text-accent" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-2.5 sm:px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Clock size={14} className="text-accent shrink-0" aria-hidden="true" />
                 Sin llamadas ni esperas
               </span>
             </div>
           </div>
 
           {/* Buscador integrado */}
-          <div className="mt-7 lg:mt-8 card p-4 sm:p-5 bg-white/95 backdrop-blur-sm shadow-xl border-brand/20">
+          <div className="mt-5 sm:mt-6 lg:mt-8 max-w-5xl w-full mx-auto card p-3.5 sm:p-5 bg-white/95 backdrop-blur-sm shadow-xl border-brand/20">
             <SearchBar />
           </div>
         </div>
