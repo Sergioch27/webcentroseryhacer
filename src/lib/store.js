@@ -1,11 +1,21 @@
 import { create } from 'zustand'
 import { addMinutes } from './dates'
 
+const INITIAL_PACIENTE = {
+  nombre: '',
+  rut: '',
+  email: '',
+  tel: '',
+  prevision: 'particular', // 'particular' | 'fonasa'
+  fonasaFolio: '',
+  consentimiento: false,
+}
+
 export const useBookingStore = create((set, get) => ({
   psicologo: null,
   servicio: null, // { duracionMin, precio, modalidad }
   fechaHoraIso: null,
-  paciente: { nombre: '', email: '', tel: '', consentimiento: false },
+  paciente: { ...INITIAL_PACIENTE },
 
   setPsicologo: (p) => set((state) => {
     const prevUid = state.psicologo?.uid || state.psicologo?.id || null
@@ -18,7 +28,7 @@ export const useBookingStore = create((set, get) => ({
   setServicio: (s) => set({ servicio: s }),
   setFechaHoraIso: (iso) => set({ fechaHoraIso: iso }),
   updatePaciente: (patch) => set(state => ({ paciente: { ...state.paciente, ...patch }})),
-  reset: () => set({ psicologo:null, servicio:null, fechaHoraIso:null, paciente: { nombre:'', email:'', tel:'', consentimiento:false } }),
+  reset: () => set({ psicologo: null, servicio: null, fechaHoraIso: null, paciente: { ...INITIAL_PACIENTE } }),
 
   getResumen: () => {
     const { psicologo, servicio, fechaHoraIso } = get()

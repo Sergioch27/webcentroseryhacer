@@ -13,6 +13,13 @@ import {
   ShieldCheck,
   Clock,
   MapPin,
+  IdCard,
+  CreditCard,
+  FileText,
+  Upload,
+  ExternalLink,
+  Copy,
+  X,
 } from 'lucide-react'
 import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
@@ -20,7 +27,7 @@ import BookingSummary from '../components/BookingSummary'
 import TimezoneBanner from '../components/TimezoneBanner'
 import { useBookingStore } from '../lib/store'
 import { useTimezoneStore } from '../lib/timezoneStore'
-import { validateBooking } from '../lib/validation'
+import { validateBooking, formatRut, isValidChileanRut } from '../lib/validation'
 import { showToast } from '../components/Toast'
 import { toPeso, getTimezoneLabel } from '../lib/dates'
 import { Api, submitTransbankPostForm } from '../lib/api'
@@ -45,7 +52,11 @@ export default function Reservar(){
   } = useBookingStore()
   const [step, setStep] = useState(() => (servicio && fechaHoraIso ? 3 : servicio ? 2 : 1))
   const [isPaying, setIsPaying] = useState(false)
+  const [fonasaBonoFile, setFonasaBonoFile] = useState(null) // { fileName, mimeType, size, dataBase64 }
   const { displayTimezone, isOutsideChile } = useTimezoneStore()
+  const isFonasa = paciente?.prevision === 'fonasa'
+  const rutEntered = Boolean(paciente?.rut && paciente.rut.trim().length > 0)
+  const rutValid = isValidChileanRut(paciente?.rut)
 
   useEffect(() => {
     if (p) setPsicologo(p)
@@ -84,8 +95,39 @@ export default function Reservar(){
     }
   }, [servicio, servicios, setServicio, isOutsideChile])
 
+  const handleSelectFonasaFile = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+    if (!allowed.includes(file.type)) {
+      showToast('Solo se aceptan archivos PDF, JPG, PNG o WebP.', 'error')
+      e.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('El archivo del bono no debe superar los 5 MB.', 'error')
+      e.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const resultStr = String(reader.result || '')
+      const base64 = resultStr.includes(',') ? resultStr.split(',')[1] : resultStr
+      setFonasaBonoFile({
+        fileName: file.name,
+        mimeType: file.type,
+        size: file.size,
+        dataBase64: base64,
+      })
+    }
+    reader.onerror = () => {
+      showToast('No se pudo leer el archivo seleccionado.', 'error')
+    }
+    reader.readAsDataURL(file)
+  }
+
   const goToReview = () => {
-    const errors = validateBooking({ servicio, fechaHoraIso, paciente })
+    const errors = validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFile })
     if (Object.keys(errors).length){
       showToast(Object.values(errors)[0], 'error')
       return
@@ -95,7 +137,7 @@ export default function Reservar(){
   }
 
   const onPayDirect = async () => {
-    const errors = validateBooking({ servicio, fechaHoraIso, paciente })
+    const errors = validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFile })
     if (Object.keys(errors).length){
       showToast(Object.values(errors)[0], 'error')
       setStep(Math.max(step, 3))
@@ -106,14 +148,37 @@ export default function Reservar(){
       const payload = {
         psicologoUid: psicologo.uid,
         pacienteNombre: paciente.nombre,
+        pacienteRut: formatRut(paciente.rut),
         pacienteEmail: paciente.email,
         pacienteTel: paciente.tel,
+        tipoPago: isFonasa ? 'fonasa' : 'particular',
+        prevision: isFonasa ? 'fonasa' : 'particular',
+        ...(isFonasa && fonasaBonoFile
+          ? {
+              fonasaBono: {
+                folio: String(paciente.fonasaFolio || '').trim(),
+                fileName: fonasaBonoFile.fileName,
+                mimeType: fonasaBonoFile.mimeType,
+                size: fonasaBonoFile.size,
+                dataBase64: fonasaBonoFile.dataBase64,
+              },
+            }
+          : {}),
         servicio: { duracionMin: servicio.duracionMin, modalidad: servicio.modalidad },
         inicioIso: fechaHoraIso,
         booking_origin: 'centro_paciente',
       }
       const result = await Api.createBooking(payload)
-      if (result.status === 'confirmed' || result.bookingStatus === 'confirmada') {
+      if (
+        result.status === 'confirmed' ||
+        result.bookingStatus === 'confirmada' ||
+        result.status === 'pending_fonasa' ||
+        result.bookingStatus === 'pendiente_validacion_fonasa'
+      ) {
+        if (result?.reservaId && result?.accessToken) {
+          navigate(`/pago/resultado?ref=${encodeURIComponent(result.reservaId)}&t=${encodeURIComponent(result.accessToken)}`)
+          return
+        }
         navigate(`/confirmacion/${result.reservaId}`)
         return
       }
@@ -186,7 +251,7 @@ export default function Reservar(){
   const stepDone = {
     1: !!servicio,
     2: !!fechaHoraIso,
-    3: Object.keys(validateBooking({ servicio, fechaHoraIso, paciente })).length === 0,
+    3: Object.keys(validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFile })).length === 0,
     4: false,
   }
   const canPay = step >= 4 && stepDone[3]
@@ -275,6 +340,62 @@ export default function Reservar(){
                 </div>
               </div>
 
+              {/* Selector de previsión / tipo de pago */}
+              <div className="mb-4 pb-4 border-b border-surface-border/70">
+                <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-2">
+                  Previsión / Medio de pago
+                </div>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    aria-pressed={!isFonasa}
+                    onClick={() => {
+                      if (isFonasa) {
+                        updatePaciente({ prevision: 'particular' })
+                        setFechaHoraIso(null)
+                      }
+                    }}
+                    className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
+                      !isFonasa
+                        ? 'border-brand bg-brand/10 ring-1 ring-brand/30'
+                        : 'border-surface-border bg-white hover:border-brand/50'
+                    }`}
+                  >
+                    <span className="h-9 w-9 rounded-lg bg-brand/15 text-[#0B7A81] flex items-center justify-center shrink-0">
+                      <CreditCard size={17} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-surface-fg">Particular / Isapre</div>
+                      <div className="text-[11px] text-surface-muted">Pago Webpay + boleta electrónica</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={isFonasa}
+                    onClick={() => {
+                      if (!isFonasa) {
+                        updatePaciente({ prevision: 'fonasa' })
+                        setFechaHoraIso(null)
+                      }
+                    }}
+                    className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
+                      isFonasa
+                        ? 'border-secondary bg-secondary/10 ring-1 ring-secondary/30'
+                        : 'border-surface-border bg-white hover:border-secondary/50'
+                    }`}
+                  >
+                    <span className="h-9 w-9 rounded-lg bg-secondary/15 text-[#552691] flex items-center justify-center shrink-0">
+                      <FileText size={17} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-surface-fg">FONASA (Bono MLE)</div>
+                      <div className="text-[11px] text-surface-muted">Compra tu bono y adjúntalo aquí</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid sm:grid-cols-2 gap-3">
                 {servicios.map(s => {
                   const active = servicio?.duracionMin === s.duracionMin && servicio?.modalidad === s.modalidad
@@ -357,6 +478,7 @@ export default function Reservar(){
               <SlotPicker
                 servicio={servicio}
                 psicologoUid={p.uid}
+                fonasaOnly={isFonasa}
                 availableModalities={p.modalidades || []}
                 onChangeModality={(nextModality) => {
                   const match =
@@ -389,7 +511,7 @@ export default function Reservar(){
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
+                <div>
                   <label htmlFor="pac-nombre" className="label">Nombre completo</label>
                   <div className="relative">
                     <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -403,6 +525,40 @@ export default function Reservar(){
                       placeholder="Ej. María González Pérez"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="pac-rut" className="label flex items-center justify-between gap-2">
+                    <span>RUT del paciente</span>
+                    {rutEntered && (
+                      <span className={`text-[11px] font-semibold ${rutValid ? 'text-emerald-700' : 'text-red-600'}`}>
+                        {rutValid ? 'RUT válido' : 'RUT inválido'}
+                      </span>
+                    )}
+                  </label>
+                  <div className="relative">
+                    <IdCard size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                      id="pac-rut"
+                      type="text"
+                      inputMode="text"
+                      maxLength={12}
+                      className={`input pl-10 ${
+                        rutEntered && !rutValid
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                          : rutValid
+                            ? 'border-emerald-400'
+                            : ''
+                      }`}
+                      value={paciente.rut || ''}
+                      onChange={e => updatePaciente({ rut: formatRut(e.target.value) })}
+                      placeholder="12.345.678-9"
+                      aria-invalid={rutEntered && !rutValid}
+                    />
+                  </div>
+                  <p className="text-[11px] text-surface-muted mt-1">
+                    Necesario para emitir tu boleta electrónica.
+                  </p>
                 </div>
 
                 <div>
@@ -437,6 +593,109 @@ export default function Reservar(){
                   </div>
                 </div>
 
+                {isFonasa && (
+                  <div className="sm:col-span-2 rounded-2xl border border-secondary/35 bg-[#F7F3FD] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm font-bold text-[#552691] flex items-center gap-2">
+                        <FileText size={16} aria-hidden="true" />
+                        Instrucciones para reservar con Bono FONASA
+                      </div>
+                      <a
+                        href="https://beneficiarios.fonasa.cl"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#6F3FB0] text-white px-3 py-1.5 text-xs font-bold hover:bg-[#552691] transition"
+                      >
+                        <span>Ir a Mi Fonasa</span>
+                        <ExternalLink size={13} aria-hidden="true" />
+                      </a>
+                    </div>
+
+                    <ol className="text-xs text-slate-700 space-y-1.5 list-decimal list-inside leading-relaxed">
+                      <li>
+                        Ingresa a <strong>Mi Fonasa</strong> con tu ClaveÚnica y selecciona <strong>Comprar Bono</strong> (Modalidad Libre Elección).
+                      </li>
+                      <li>
+                        Busca al profesional <strong>{p.nombre}</strong>
+                        {p.rut && (
+                          <>
+                            {' '}· RUT{' '}
+                            <code className="px-1.5 py-0.5 rounded bg-white border border-secondary/30 font-bold text-[#552691]">
+                              {p.rut}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(p.rut)
+                                showToast('RUT del profesional copiado', 'success')
+                              }}
+                              className="inline-flex items-center gap-1 ml-1.5 text-[11px] font-bold text-[#552691] hover:underline"
+                            >
+                              <Copy size={11} aria-hidden="true" /> Copiar
+                            </button>
+                          </>
+                        )}
+                        {' '}(prestación Psicología, cód. ref. <code>0902001</code>).
+                      </li>
+                      <li>
+                        Una vez comprado, <strong>adjunta aquí el PDF o captura del bono</strong> para validar y confirmar tu hora.
+                      </li>
+                    </ol>
+
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label htmlFor="pac-folio" className="block text-xs font-bold text-surface-fg mb-1">
+                          N.º de folio del bono (opcional)
+                        </label>
+                        <input
+                          id="pac-folio"
+                          type="text"
+                          className="input text-sm"
+                          value={paciente.fonasaFolio || ''}
+                          onChange={e => updatePaciente({ fonasaFolio: e.target.value })}
+                          placeholder="Ej. 123456789"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="pac-bono" className="block text-xs font-bold text-surface-fg mb-1">
+                          Adjuntar bono comprado (PDF o imagen) *
+                        </label>
+                        {fonasaBonoFile ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-xs">
+                            <span className="truncate font-semibold text-emerald-900">
+                              {fonasaBonoFile.fileName} ({Math.max(1, Math.round(fonasaBonoFile.size / 1024))} KB)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setFonasaBonoFile(null)}
+                              aria-label="Quitar archivo del bono"
+                              className="text-emerald-800 hover:text-red-600 shrink-0"
+                            >
+                              <X size={15} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor="pac-bono"
+                            className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-secondary/45 bg-white px-3 py-2.5 text-xs font-bold text-[#552691] hover:bg-secondary/5 cursor-pointer min-h-[44px] transition"
+                          >
+                            <Upload size={15} aria-hidden="true" />
+                            <span>Seleccionar PDF / JPG / PNG (máx. 5 MB)</span>
+                            <input
+                              id="pac-bono"
+                              type="file"
+                              accept=".pdf,image/jpeg,image/png,image/webp"
+                              onChange={handleSelectFonasaFile}
+                              className="sr-only"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="sm:col-span-2 pt-1">
                   <label htmlFor="cons" className="flex items-start gap-3 rounded-xl bg-[#FAFDFD] border border-surface-border p-3.5 cursor-pointer hover:border-brand/50 transition">
                     <input
@@ -458,7 +717,7 @@ export default function Reservar(){
 
               <div className="mt-5 flex justify-end">
                 <button type="button" onClick={goToReview} className="btn btn-brand px-6">
-                  Revisar y continuar al pago
+                  {isFonasa ? 'Revisar y enviar bono FONASA' : 'Revisar y continuar al pago'}
                 </button>
               </div>
             </div>
@@ -488,7 +747,11 @@ export default function Reservar(){
                   onClick={onPayDirect}
                   className="btn btn-brand px-7 py-3 text-base"
                 >
-                  {isPaying ? 'Iniciando pago seguro...' : `Pagar ${servicio?.precio ? toPeso(servicio.precio) : ''}`}
+                  {isPaying
+                    ? (isFonasa ? 'Enviando reserva y bono...' : 'Iniciando pago seguro...')
+                    : isFonasa
+                      ? 'Confirmar reserva con bono FONASA'
+                      : `Pagar ${servicio?.precio ? toPeso(servicio.precio) : ''}`}
                 </button>
               </div>
             </div>

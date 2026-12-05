@@ -147,16 +147,17 @@ export const Api = {
       body: JSON.stringify(payload),
     })
   },
-  async getSlots({ psicologoUid, from, to, duration, modality }){
+  async getSlots({ psicologoUid, from, to, duration, modality, fonasa }){
     if (!psicologoUid) throw new Error('Identificador de profesional requerido.')
     if (!patientBaseURL && !baseURL) {
       throw new Error('El servicio de agenda aún no está configurado (VITE_PATIENT_API_BASE o VITE_API_BASE).')
     }
     const cleanModality = modality ? normalizeModalidades(modality)[0] : undefined
+    const fonasaParam = fonasa ? 'true' : undefined
     if (patientBaseURL) {
-      return patientApi.slots({ psicologoUid, from, to, duration, modality: cleanModality })
+      return patientApi.slots({ psicologoUid, from, to, duration, modality: cleanModality, fonasa: fonasaParam })
     }
-    const qs = buildQueryString({ from, to, duration, modality: cleanModality })
+    const qs = buildQueryString({ from, to, duration, modality: cleanModality, fonasa: fonasaParam })
     return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
   },
   async createBooking(payload){

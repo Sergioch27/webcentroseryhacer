@@ -10,6 +10,7 @@ export function useSlots(psicologoUid, range){
       range?.to || null,
       range?.duration || null,
       range?.modality || null,
+      range?.fonasa ? 'fonasa' : 'all',
     ],
     queryFn: () => Api.getSlots({ psicologoUid, ...range }),
     enabled: !!psicologoUid && !!range?.from && !!range?.to && !!range?.duration && !!range?.modality,

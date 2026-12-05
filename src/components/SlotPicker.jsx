@@ -29,6 +29,7 @@ export default function SlotPicker({
   servicio,
   availableModalities = [],
   onChangeModality,
+  fonasaOnly = false,
   value,
   onChange,
 }){
@@ -51,6 +52,7 @@ export default function SlotPicker({
     ...monthRange,
     duration: servicio?.duracionMin,
     modality: servicio?.modalidad,
+    fonasa: fonasaOnly ? true : undefined,
   })
   const loadingSlots = isLoading || isFetching
 
@@ -232,7 +234,8 @@ export default function SlotPicker({
           ) : (
             <div className="py-8 text-center space-y-3">
               <p className="text-sm font-semibold text-surface-fg">
-                No hay horarios disponibles en modalidad <span className="capitalize">{servicio?.modalidad}</span> para este día.
+                No hay horarios disponibles en modalidad <span className="capitalize">{servicio?.modalidad}</span>
+                {fonasaOnly ? ' (FONASA)' : ''} para este día.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {canSwitchModality && (
