@@ -23,10 +23,19 @@ function groupByPeriod(slots, zone){
   ].filter(g => g.items.length > 0)
 }
 
-export default function ScheduleGrid({ psicologoUid, duration, modality, onSelect }){
+export default function ScheduleGrid({
+  psicologoUid,
+  duration,
+  modality,
+  availableModalities = [],
+  onChangeModality,
+  onSelect,
+}){
   const { displayTimezone } = useTimezoneStore()
   const today = useMemo(() => DateTime.now().setZone(displayTimezone).startOf('day'), [displayTimezone])
   const [weekOffset, setWeekOffset] = useState(0)
+  const otherModality = modality === 'online' ? 'presencial' : 'online'
+  const canSwitchModality = Boolean(onChangeModality && availableModalities.includes(otherModality))
 
   // Consulta 14 días a partir de la semana actual (máx. 4 semanas adelante)
   const queryParams = useMemo(() => {
@@ -40,7 +49,8 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
     }
   }, [today, weekOffset, duration, modality])
 
-  const { data, isLoading, error, refetch } = useSlots(psicologoUid, queryParams)
+  const { data, isLoading, isFetching, error, refetch } = useSlots(psicologoUid, queryParams)
+  const loadingSlots = isLoading || isFetching
 
   const now = DateTime.now().setZone(displayTimezone)
 
@@ -204,9 +214,11 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
       </div>
 
       {/* Estado de carga / error / horarios */}
-      {isLoading ? (
+      {loadingSlots ? (
         <div className="space-y-3 py-2" aria-label="Cargando horarios">
-          <div className="h-4 w-36 bg-slate-200 rounded animate-pulse" />
+          <div className="text-xs font-medium text-surface-muted">
+            Actualizando horarios para modalidad <span className="capitalize font-semibold">{modality}</span>…
+          </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {[1, 2, 3, 4, 5, 6].map(i => (
               <div key={i} className="h-10 rounded-xl bg-slate-100 animate-pulse" />
@@ -266,22 +278,33 @@ export default function ScheduleGrid({ psicologoUid, duration, modality, onSelec
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5 text-center space-y-3">
-              <p className="text-sm font-medium text-surface-fg">
-                No hay horarios disponibles para este día.
+              <p className="text-sm font-semibold text-surface-fg">
+                No hay horarios disponibles en modalidad <span className="capitalize">{modality}</span> para este día.
               </p>
               <p className="text-xs text-surface-muted">
-                Selecciona otro día marcado con punto turquesa o revisa la semana siguiente.
+                Selecciona otro día marcado con punto turquesa{weekOffset < 4 ? ', revisa la semana siguiente' : ''}{canSwitchModality ? ` o prueba cambiando a modalidad ${otherModality}` : ''}.
               </p>
-              {weekOffset < 4 && (
-                <button
-                  type="button"
-                  onClick={() => setWeekOffset(w => Math.min(4, w + 1))}
-                  className="btn btn-outline text-xs py-2 min-h-[36px]"
-                >
-                  {nextWeekHasSlots ? 'Ir a la próxima semana con horas' : 'Ver semana siguiente'}
-                  <ChevronRight size={14} aria-hidden="true" />
-                </button>
-              )}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {canSwitchModality && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeModality(otherModality)}
+                    className="btn btn-brand text-xs py-2 min-h-[36px] capitalize"
+                  >
+                    Probar en modalidad {otherModality}
+                  </button>
+                )}
+                {weekOffset < 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setWeekOffset(w => Math.min(4, w + 1))}
+                    className="btn btn-outline text-xs py-2 min-h-[36px]"
+                  >
+                    {nextWeekHasSlots ? 'Ir a la próxima semana con horas' : 'Ver semana siguiente'}
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

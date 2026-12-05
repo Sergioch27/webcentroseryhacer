@@ -18,6 +18,7 @@ import ScheduleGrid from '../components/ScheduleGrid'
 import PsychologistReviews from '../components/PsychologistReviews'
 import { toPeso } from '../lib/dates'
 import { useBookingStore } from '../lib/store'
+import { useTimezoneStore } from '../lib/timezoneStore'
 
 function getInitials(name = ''){
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'PS'
@@ -28,6 +29,7 @@ export default function PsicologoPerfil(){
   const navigate = useNavigate()
   const { data: p, isLoading, error, refetch } = usePsychologist(id)
   const { setPsicologo, setServicio, setFechaHoraIso } = useBookingStore()
+  const { isOutsideChile } = useTimezoneStore()
   const [imgError, setImgError] = useState(false)
 
   const servicios = useMemo(() => {
@@ -61,9 +63,13 @@ export default function PsicologoPerfil(){
       if (prev && servicios.some(s => s.modalidad === prev.modalidad && s.duracionMin === prev.duracionMin)) {
         return prev
       }
+      if (isOutsideChile) {
+        const onlineSrv = servicios.find(s => s.modalidad === 'online')
+        if (onlineSrv) return onlineSrv
+      }
       return servicios[0]
     })
-  }, [servicios])
+  }, [servicios, isOutsideChile])
 
   if (isLoading) {
     return (
@@ -110,6 +116,13 @@ export default function PsicologoPerfil(){
     duracionMin: Number(p?.duraciones?.[0]?.minutos) || 50,
     precio: Number(p?.duraciones?.[0]?.precio ?? p?.precio_base ?? 0),
     modalidad: p?.modalidades?.[0] || 'online'
+  }
+
+  const handleChangeModality = (nextModality) => {
+    const match =
+      servicios.find(s => s.modalidad === nextModality && s.duracionMin === activeService.duracionMin) ||
+      servicios.find(s => s.modalidad === nextModality)
+    if (match) setSelectedService(match)
   }
 
   const handleSelectSlot = (slot) => {
@@ -335,6 +348,26 @@ export default function PsicologoPerfil(){
                     </button>
                   )
                 })}
+                {['online', 'presencial']
+                  .filter(m => !(p.modalidades || []).includes(m))
+                  .map(disabledMod => (
+                    <button
+                      key={`disabled-${disabledMod}`}
+                      type="button"
+                      disabled
+                      className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50 text-left opacity-60 cursor-not-allowed"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="h-8 w-8 rounded-lg bg-slate-200/80 text-slate-400 flex items-center justify-center shrink-0">
+                          {disabledMod === 'presencial' ? <Building2 size={16} aria-hidden="true" /> : <Video size={16} aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-500 capitalize">{disabledMod}</div>
+                          <div className="text-[11px] text-slate-400">No disponible</div>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
               </div>
             </div>
           )}
@@ -348,6 +381,8 @@ export default function PsicologoPerfil(){
               psicologoUid={p.uid}
               duration={activeService.duracionMin}
               modality={activeService.modalidad}
+              availableModalities={p.modalidades || []}
+              onChangeModality={handleChangeModality}
               onSelect={handleSelectSlot}
             />
           </div>

@@ -52,7 +52,10 @@ export default function CompactThreeDayCalendar({ psicologo }){
     modality: selectedModality,
   }), [today, dayOffset, defaultDur.duracionMin, selectedModality])
 
-  const { data, isLoading, error } = useSlots(psicologo?.uid || psicologo?.id, queryParams)
+  const { data, isLoading, isFetching, error } = useSlots(psicologo?.uid || psicologo?.id, queryParams)
+  const loadingSlots = isLoading || isFetching
+  const otherModality = selectedModality === 'online' ? 'presencial' : 'online'
+  const offersOtherModality = modalidades.includes(otherModality)
 
   const now = DateTime.now().setZone(displayTimezone)
   const slotsByDate = useMemo(() => {
@@ -83,32 +86,30 @@ export default function CompactThreeDayCalendar({ psicologo }){
       {/* Cabecera: modalidad y navegación de 3 días */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          {modalidades.length > 1 ? (
-            modalidades.map(m => {
-              const active = selectedModality === m
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedModality(m)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
-                    active
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-white text-surface-muted border-surface-border hover:border-brand/50'
-                  }`}
-                >
-                  {m === 'presencial' ? <Building2 size={12} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
-                  <span className="capitalize">{m}</span>
-                </button>
-              )
-            })
-          ) : (
-            <span className="text-xs font-semibold text-surface-muted inline-flex items-center gap-1">
-              <CalendarDays size={13} className="text-brand" aria-hidden="true" />
-              Próximas horas ({selectedModality})
-            </span>
-          )}
+          {['online', 'presencial'].map(m => {
+            const offered = modalidades.includes(m)
+            const active = selectedModality === m
+            return (
+              <button
+                key={m}
+                type="button"
+                disabled={!offered}
+                aria-pressed={active}
+                title={!offered ? `Este profesional no atiende en modalidad ${m}` : undefined}
+                onClick={() => offered && setSelectedModality(m)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                  active
+                    ? 'bg-brand text-white border-brand'
+                    : offered
+                      ? 'bg-white text-surface-muted border-surface-border hover:border-brand/50'
+                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                }`}
+              >
+                {m === 'presencial' ? <Building2 size={12} aria-hidden="true" /> : <Video size={12} aria-hidden="true" />}
+                <span className="capitalize">{m}</span>
+              </button>
+            )
+          })}
         </div>
 
         <div className="flex items-center gap-1">
@@ -145,7 +146,7 @@ export default function CompactThreeDayCalendar({ psicologo }){
                 <div className="text-xs font-semibold text-surface-muted capitalize">{day.dateLabel}</div>
               </div>
 
-              {isLoading ? (
+              {loadingSlots ? (
                 <div className="space-y-1.5 py-1" aria-hidden="true">
                   <div className="h-8 rounded-lg bg-white/80 animate-pulse" />
                   <div className="h-8 rounded-lg bg-white/60 animate-pulse" />
@@ -182,6 +183,21 @@ export default function CompactThreeDayCalendar({ psicologo }){
           )
         })}
       </div>
+
+      {!loadingSlots && !error && days.every(d => (slotsByDate.get(d.isoDate) || []).length === 0) && (
+        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-surface-muted flex flex-wrap items-center justify-between gap-2">
+          <span>Sin horas <strong className="capitalize">{selectedModality}</strong> en estos 3 días.</span>
+          {offersOtherModality && (
+            <button
+              type="button"
+              onClick={() => setSelectedModality(otherModality)}
+              className="font-bold text-[#0D8E96] hover:underline capitalize"
+            >
+              Probar {otherModality} →
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center justify-between text-[11px] text-surface-muted pt-1 gap-2">
         <span className="truncate">Hora {getTimezoneLabel(displayTimezone)}</span>

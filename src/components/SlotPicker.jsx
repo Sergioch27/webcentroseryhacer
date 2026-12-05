@@ -24,7 +24,14 @@ function groupByPeriod(slots, zone){
   ].filter(g => g.items.length > 0)
 }
 
-export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
+export default function SlotPicker({
+  psicologoUid,
+  servicio,
+  availableModalities = [],
+  onChangeModality,
+  value,
+  onChange,
+}){
   const { displayTimezone } = useTimezoneStore()
   const today = useMemo(() => DateTime.now().setZone(displayTimezone).startOf('day'), [displayTimezone])
   const selectedDate = value ? DateTime.fromISO(value).setZone(displayTimezone).toISODate() : null
@@ -32,17 +39,20 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
     value ? DateTime.fromISO(value).setZone(displayTimezone).startOf('month') : today.startOf('month')
   )
   const [pickedDate, setPickedDate] = useState(() => selectedDate || today.toISODate())
+  const otherModality = servicio?.modalidad === 'online' ? 'presencial' : 'online'
+  const canSwitchModality = Boolean(onChangeModality && availableModalities.includes(otherModality))
 
   const monthRange = useMemo(() => ({
     from: month.startOf('month').toISO(),
     to: month.endOf('month').toISO(),
   }), [month])
 
-  const { data, isLoading, error, refetch } = useSlots(psicologoUid, {
+  const { data, isLoading, isFetching, error, refetch } = useSlots(psicologoUid, {
     ...monthRange,
     duration: servicio?.duracionMin,
     modality: servicio?.modalidad,
   })
+  const loadingSlots = isLoading || isFetching
 
   const now = DateTime.now().setZone(displayTimezone)
 
@@ -83,6 +93,16 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
       }
     }
   }, [selectedDate])
+
+  // Si el bloque seleccionado ya no existe para la modalidad/duración actual, limpiar la selección
+  useEffect(() => {
+    if (!value || loadingSlots || !Array.isArray(data?.slots)) return
+    const valueMs = DateTime.fromISO(value).toMillis()
+    const stillAvailable = data.slots.some(s => DateTime.fromISO(s.start).toMillis() === valueMs)
+    if (!stillAvailable) {
+      onChange?.(null)
+    }
+  }, [value, loadingSlots, data?.slots, onChange])
 
   // Si no hay horario elegido todavía y el día actual no tiene cupos, saltar automáticamente al primer día disponible del mes
   useEffect(() => {
@@ -157,16 +177,18 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
               <CalendarDays size={17} className="text-brand shrink-0" aria-hidden="true" />
               {pickedDate ? formatDate(pickedDate, displayTimezone) : 'Selecciona un día'}
             </div>
-            {!isLoading && dayAvailable.length > 0 && (
+            {!loadingSlots && dayAvailable.length > 0 && (
               <span className="text-xs font-semibold text-[#0B7A81] bg-brand/10 px-2.5 py-0.5 rounded-full">
                 {dayAvailable.length} {dayAvailable.length === 1 ? 'horario libre' : 'horarios libres'}
               </span>
             )}
           </div>
 
-          {isLoading ? (
+          {loadingSlots ? (
             <div className="space-y-3 py-2" aria-label="Cargando horarios">
-              <div className="h-4 w-28 bg-slate-200 rounded animate-pulse" />
+              <div className="text-xs font-medium text-surface-muted">
+                Actualizando horarios para modalidad <span className="capitalize font-semibold">{servicio?.modalidad}</span>…
+              </div>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
                   <div key={i} className="h-11 rounded-xl bg-slate-100 animate-pulse" />
@@ -210,22 +232,28 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
           ) : (
             <div className="py-8 text-center space-y-3">
               <p className="text-sm font-semibold text-surface-fg">
-                No hay horarios disponibles para este día.
+                No hay horarios disponibles en modalidad <span className="capitalize">{servicio?.modalidad}</span> para este día.
               </p>
-              {sortedAvailableDates.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setPickedDate(sortedAvailableDates[0])}
-                  className="btn btn-outline text-xs"
-                >
-                  <Sparkles size={14} className="text-brand" aria-hidden="true" />
-                  Ir al próximo día con horas ({formatDate(sortedAvailableDates[0], displayTimezone)})
-                </button>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-xs text-surface-muted">
-                    No quedan horas libres en {month.setLocale('es').toFormat('LLLL')}. Prueba consultando el mes siguiente.
-                  </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {canSwitchModality && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeModality(otherModality)}
+                    className="btn btn-brand text-xs capitalize"
+                  >
+                    Probar en modalidad {otherModality}
+                  </button>
+                )}
+                {sortedAvailableDates.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setPickedDate(sortedAvailableDates[0])}
+                    className="btn btn-outline text-xs"
+                  >
+                    <Sparkles size={14} className="text-brand" aria-hidden="true" />
+                    Ir al próximo día con horas ({formatDate(sortedAvailableDates[0], displayTimezone)})
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => setMonth(m => m.plus({ months: 1 }))}
@@ -233,7 +261,12 @@ export default function SlotPicker({ psicologoUid, servicio, value, onChange }){
                   >
                     Ver {month.plus({ months: 1 }).setLocale('es').toFormat('LLLL yyyy')}
                   </button>
-                </div>
+                )}
+              </div>
+              {sortedAvailableDates.length === 0 && (
+                <p className="text-xs text-surface-muted">
+                  No quedan horas libres en modalidad <span className="capitalize">{servicio?.modalidad}</span> durante {month.setLocale('es').toFormat('LLLL')}.
+                </p>
               )}
             </div>
           )}

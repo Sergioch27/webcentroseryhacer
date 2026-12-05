@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Building2,
@@ -35,6 +36,7 @@ export default function Reservar(){
   const { psicologoId } = useParams()
   const { data: p, isLoading, error, refetch } = usePsychologist(psicologoId)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const {
     psicologo, setPsicologo,
     servicio, setServicio,
@@ -125,7 +127,24 @@ export default function Reservar(){
       }
       throw new Error('No se recibió la URL de redirección de Webpay. Intenta nuevamente.')
     } catch (e) {
-      showToast(e.message || 'No se pudo iniciar el pago', 'error')
+      const msg = e?.message || 'No se pudo iniciar el pago'
+      const isSlotConflict =
+        e?.status === 409 ||
+        /disponib|ocupad|modalidad|bloque|conflicto|ya fue reserv/i.test(msg)
+      if (isSlotConflict) {
+        setFechaHoraIso(null)
+        setStep(2)
+        if (p?.uid) {
+          queryClient.invalidateQueries({ queryKey: ['slots', p.uid] })
+        }
+        showToast(
+          `${msg} Por favor elige otro horario disponible para modalidad ${servicio?.modalidad || ''}.`,
+          'error'
+        )
+        document.getElementById('paso-2')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else {
+        showToast(msg, 'error')
+      }
     } finally {
       setIsPaying(false)
     }
@@ -301,11 +320,31 @@ export default function Reservar(){
                     </button>
                   )
                 })}
+                {['online', 'presencial']
+                  .filter(m => !(p.modalidades || []).includes(m))
+                  .map(disabledMod => (
+                    <button
+                      key={`disabled-${disabledMod}`}
+                      type="button"
+                      disabled
+                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-left flex items-center justify-between gap-3 opacity-60 cursor-not-allowed"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="h-10 w-10 rounded-xl bg-slate-200/80 text-slate-400 flex items-center justify-center shrink-0">
+                          {disabledMod === 'presencial' ? <Building2 size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-500 capitalize">{disabledMod}</div>
+                          <div className="text-xs text-slate-400">No disponible con este profesional</div>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
               </div>
             </div>
 
             {/* Paso 2: Fecha y hora */}
-            <div className="card p-5 sm:p-6">
+            <div id="paso-2" className="card p-5 sm:p-6">
               <div className="flex items-center gap-3 mb-4">
                 <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${stepDone[2] ? 'bg-emerald-600 text-white' : 'bg-brand text-white'}`}>
                   {stepDone[2] ? <Check size={16} aria-hidden="true" /> : '2'}
@@ -318,8 +357,22 @@ export default function Reservar(){
               <SlotPicker
                 servicio={servicio}
                 psicologoUid={p.uid}
+                availableModalities={p.modalidades || []}
+                onChangeModality={(nextModality) => {
+                  const match =
+                    servicios.find(s => s.modalidad === nextModality && s.duracionMin === servicio?.duracionMin) ||
+                    servicios.find(s => s.modalidad === nextModality)
+                  if (match) {
+                    setFechaHoraIso(null)
+                    setServicio(match)
+                    setStep(2)
+                  }
+                }}
                 value={fechaHoraIso}
-                onChange={(v) => { setFechaHoraIso(v); setStep(3) }}
+                onChange={(v) => {
+                  setFechaHoraIso(v)
+                  setStep(v ? 3 : 2)
+                }}
               />
             </div>
 
