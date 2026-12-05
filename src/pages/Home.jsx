@@ -12,8 +12,7 @@ import {
 import SearchBar from '../components/SearchBar'
 import PsychCard from '../components/PsychCard'
 import { usePsychologists } from '../hooks/usePsychologists'
-
-const HERO_IMG = 'https://www.espacioseryhacer.com/wp-content/uploads/2026/01/BOX-PENSADOS_EN_TU_COMODIDAD.jpg'
+import heroBannerImg from '../assets/Dos perfiles, una espiral.png'
 
 function CardSkeleton(){
   return (
@@ -49,66 +48,53 @@ export default function Home(){
 
   return (
     <div>
-      {/* Hero moderno con identidad Ser y Hacer y alto contraste */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#CBECEF]/85 via-[#EAE4F8]/75 to-[#F9E7D5]/80 border-b border-slate-300/80">
-        <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-brand/10 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-secondary/10 blur-3xl" aria-hidden="true" />
+      {/* Hero banner con ilustración "Dos perfiles, una espiral" e identidad Ser y Hacer */}
+      <section className="relative overflow-hidden border-b border-slate-300/80 min-h-[480px] sm:min-h-[540px] flex items-center">
+        <img
+          src={heroBannerImg}
+          alt="Ilustración Centro Ser y Hacer: dos perfiles conectados por una espiral"
+          className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none"
+          loading="eager"
+        />
+        {/* Velo sutil que deja ver ambos perfiles y la espiral asegurando contraste WCAG */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-white/45 to-white/80"
+          aria-hidden="true"
+        />
 
-        <div className="container relative z-10 py-10 md:py-16">
-          <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-12 items-center">
-            <div className="space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white border border-brand/25 text-[#0B7A81] px-3.5 py-1.5 text-xs font-semibold shadow-sm">
-                <ShieldCheck size={15} className="text-brand" aria-hidden="true" />
-                <span>Agenda clínica en línea · Confirmación inmediata</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
-                Encuentra a tu psicólogo y reserva tu hora en minutos
-              </h1>
-
-              <p className="text-base text-surface-muted max-w-2xl leading-relaxed">
-                Atención psicológica <strong className="font-semibold text-surface-fg">presencial en boxes cómodos</strong> y <strong className="font-semibold text-surface-fg">online por videollamada</strong>. Consulta disponibilidad real en horario de Chile (<span className="font-medium">America/Santiago</span>).
-              </p>
-
-              <div className="flex flex-wrap gap-3 text-xs sm:text-sm text-surface-muted pt-1">
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
-                  <Building2 size={15} className="text-brand" aria-hidden="true" />
-                  Boxes equipados en Providencia
-                </span>
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
-                  <Video size={15} className="text-secondary" aria-hidden="true" />
-                  Sesiones online seguras
-                </span>
-                <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-surface-border">
-                  <Clock size={15} className="text-accent" aria-hidden="true" />
-                  Sin llamadas ni esperas
-                </span>
-              </div>
+        <div className="container relative z-10 py-10 md:py-14">
+          <div className="max-w-3xl mx-auto text-center rounded-3xl bg-white/75 backdrop-blur-md border border-white/80 shadow-xl px-6 py-7 sm:px-10 sm:py-9 space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-brand/25 text-[#0B7A81] px-3.5 py-1.5 text-xs font-semibold shadow-sm">
+              <ShieldCheck size={15} className="text-brand" aria-hidden="true" />
+              <span>Agenda clínica en línea · Confirmación inmediata</span>
             </div>
 
-            <div className="relative">
-              <div className="overflow-hidden rounded-3xl border border-white shadow-xl bg-white p-2">
-                <img
-                  src={HERO_IMG}
-                  alt="Boxes de atención psicológica de Centro Ser y Hacer"
-                  className="h-60 sm:h-72 lg:h-80 w-full object-cover rounded-2xl"
-                  loading="eager"
-                />
-              </div>
-              <div className="hidden sm:flex items-center gap-3 absolute -bottom-4 -left-4 bg-white rounded-2xl border border-surface-border shadow-lg px-4 py-3">
-                <div className="h-10 w-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
-                  <CalendarCheck size={20} aria-hidden="true" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-surface-fg">Disponibilidad en tiempo real</div>
-                  <div className="text-xs text-surface-muted">Elige modalidad, día y horario</div>
-                </div>
-              </div>
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-surface-fg leading-[1.15]">
+              Encuentra a tu psicólogo y reserva tu hora en minutos
+            </h1>
+
+            <p className="text-base text-slate-700 max-w-2xl mx-auto leading-relaxed">
+              Atención psicológica <strong className="font-semibold text-surface-fg">presencial en boxes cómodos</strong> y <strong className="font-semibold text-surface-fg">online por videollamada</strong>. Consulta disponibilidad real en horario de Chile (<span className="font-medium">America/Santiago</span>).
+            </p>
+
+            <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 text-xs sm:text-sm text-surface-fg pt-1">
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Building2 size={15} className="text-brand" aria-hidden="true" />
+                Boxes equipados en Providencia
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Video size={15} className="text-secondary" aria-hidden="true" />
+                Sesiones online seguras
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-full border border-surface-border shadow-xs">
+                <Clock size={15} className="text-accent" aria-hidden="true" />
+                Sin llamadas ni esperas
+              </span>
             </div>
           </div>
 
           {/* Buscador integrado */}
-          <div className="mt-8 lg:mt-10 card p-4 sm:p-5 bg-white shadow-lg border-brand/20">
+          <div className="mt-7 lg:mt-8 card p-4 sm:p-5 bg-white/95 backdrop-blur-sm shadow-xl border-brand/20">
             <SearchBar />
           </div>
         </div>
