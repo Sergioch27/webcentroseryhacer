@@ -43,8 +43,14 @@ export function validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFi
   if (!isValidChileanRut(paciente?.rut)) errors.rut = 'Ingresa un RUT chileno válido (ej. 12.345.678-9)'
   if (!isEmail(paciente?.email)) errors.email = 'Correo electrónico inválido'
   if (!isPhone(paciente?.tel)) errors.tel = 'Teléfono inválido'
-  if (paciente?.prevision === 'fonasa' && !fonasaBonoFile) {
-    errors.fonasaBono = 'Adjunta tu bono FONASA comprado (PDF o imagen) para continuar'
+  if (paciente?.prevision === 'fonasa') {
+    const folio = String(paciente?.fonasaFolio || '').trim()
+    if (!folio || folio.length < 4) {
+      errors.fonasaFolio = 'Ingresa el N.º de folio del bono FONASA'
+    }
+    if (!fonasaBonoFile) {
+      errors.fonasaBono = 'Adjunta tu bono FONASA comprado (PDF o imagen) para continuar'
+    }
   }
   if (!paciente?.consentimiento) errors.consentimiento = 'Debes aceptar las políticas de servicio y privacidad'
   return errors

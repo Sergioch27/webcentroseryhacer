@@ -651,16 +651,20 @@ export default function Reservar(){
                     <div className="grid sm:grid-cols-2 gap-3 pt-1">
                       <div>
                         <label htmlFor="pac-folio" className="block text-xs font-bold text-surface-fg mb-1">
-                          N.º de folio del bono (opcional)
+                          N.º de folio del bono *
                         </label>
                         <input
                           id="pac-folio"
                           type="text"
+                          required
                           className="input text-sm"
                           value={paciente.fonasaFolio || ''}
-                          onChange={e => updatePaciente({ fonasaFolio: e.target.value })}
+                          onChange={e => updatePaciente({ fonasaFolio: e.target.value.replace(/\s+/g, '') })}
                           placeholder="Ej. 123456789"
                         />
+                        <p className="text-[11px] text-surface-muted mt-1">
+                          Obligatorio para que el profesional active tu bono en FONASA.
+                        </p>
                       </div>
 
                       <div>
