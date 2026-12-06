@@ -20,11 +20,15 @@ import {
   ExternalLink,
   Copy,
   X,
+  AlertCircle,
+  BookOpen,
 } from 'lucide-react'
 import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
 import TimezoneBanner from '../components/TimezoneBanner'
+import FonasaGuideModal, { CENTRO_RUT_FONASA } from '../components/FonasaGuideModal'
+import ejemploBonoImg from '../assets/ejemplo-bono-fonasa.jpg'
 import { useBookingStore } from '../lib/store'
 import { useTimezoneStore } from '../lib/timezoneStore'
 import { validateBooking, formatRut, isValidChileanRut } from '../lib/validation'
@@ -53,6 +57,8 @@ export default function Reservar(){
   const [step, setStep] = useState(() => (servicio && fechaHoraIso ? 3 : servicio ? 2 : 1))
   const [isPaying, setIsPaying] = useState(false)
   const [fonasaBonoFile, setFonasaBonoFile] = useState(null) // { fileName, mimeType, size, dataBase64 }
+  const [showFonasaGuide, setShowFonasaGuide] = useState(false)
+  const [showFolioHelp, setShowFolioHelp] = useState(false)
   const { displayTimezone, isOutsideChile } = useTimezoneStore()
   const isFonasa = paciente?.prevision === 'fonasa'
   const rutEntered = Boolean(paciente?.rut && paciente.rut.trim().length > 0)
@@ -606,53 +612,108 @@ export default function Reservar(){
                         <FileText size={16} aria-hidden="true" />
                         Instrucciones para reservar con Bono FONASA
                       </div>
-                      <a
-                        href="https://beneficiarios.fonasa.cl"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#6F3FB0] text-white px-3 py-1.5 text-xs font-bold hover:bg-[#552691] transition"
-                      >
-                        <span>Ir a Mi Fonasa</span>
-                        <ExternalLink size={13} aria-hidden="true" />
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowFonasaGuide(true)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-secondary/40 text-[#552691] px-3 py-1.5 text-xs font-bold hover:bg-secondary/10 transition"
+                        >
+                          <BookOpen size={13} aria-hidden="true" />
+                          <span>Ver guía paso a paso</span>
+                        </button>
+                        <a
+                          href="https://beneficiarios.fonasa.cl"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#6F3FB0] text-white px-3 py-1.5 text-xs font-bold hover:bg-[#552691] transition"
+                        >
+                          <span>Ir a Mi Fonasa</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      </div>
                     </div>
 
                     <ol className="text-xs text-slate-700 space-y-1.5 list-decimal list-inside leading-relaxed">
                       <li>
-                        Ingresa a <strong>Mi Fonasa</strong> con tu ClaveÚnica y selecciona <strong>Comprar Bono</strong> (Modalidad Libre Elección).
+                        Ingresa a <strong>Mi Fonasa</strong> con tu ClaveÚnica y selecciona <strong>Comprar Bono → Compra de Bonos Web</strong>.
                       </li>
                       <li>
-                        Busca al profesional <strong>{p.nombre}</strong>
-                        {p.rut && (
-                          <>
-                            {' '}· RUT{' '}
-                            <code className="px-1.5 py-0.5 rounded bg-white border border-secondary/30 font-bold text-[#552691]">
-                              {p.rut}
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(p.rut)
-                                showToast('RUT del profesional copiado', 'success')
-                              }}
-                              className="inline-flex items-center gap-1 ml-1.5 text-[11px] font-bold text-[#552691] hover:underline"
-                            >
-                              <Copy size={11} aria-hidden="true" /> Copiar
-                            </button>
-                          </>
-                        )}
-                        {' '}(prestación Psicología, cód. ref. <code>0902001</code>).
+                        Busca <strong>Por RUT de Institución</strong> con el RUT{' '}
+                        <code className="px-1.5 py-0.5 rounded bg-white border border-secondary/30 font-bold text-[#552691]">
+                          {CENTRO_RUT_FONASA}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(CENTRO_RUT_FONASA)
+                            showToast('RUT de Centro Ser y Hacer copiado', 'success')
+                          }}
+                          className="inline-flex items-center gap-1 ml-1.5 text-[11px] font-bold text-[#552691] hover:underline"
+                        >
+                          <Copy size={11} aria-hidden="true" /> Copiar
+                        </button>
+                        {' '}y código de prestación{' '}
+                        <code className="px-1.5 py-0.5 rounded bg-white border border-brand/30 font-bold text-[#07595F]">
+                          0902002
+                        </code>{' '}
+                        (Psicoterapia Individual).
                       </li>
                       <li>
-                        Una vez comprado, <strong>adjunta aquí el PDF o captura del bono</strong> para validar y confirmar tu hora.
+                        Una vez comprado, ingresa el <strong>N.º de folio</strong> y <strong>adjunta el PDF o captura del bono</strong> aquí abajo.
                       </li>
                     </ol>
 
                     <div className="grid sm:grid-cols-2 gap-3 pt-1">
                       <div>
-                        <label htmlFor="pac-folio" className="block text-xs font-bold text-surface-fg mb-1">
-                          N.º de folio del bono *
-                        </label>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <label htmlFor="pac-folio" className="block text-xs font-bold text-surface-fg">
+                            N.º de folio del bono *
+                          </label>
+                          <div
+                            className="relative inline-flex items-center"
+                            onMouseEnter={() => setShowFolioHelp(true)}
+                            onMouseLeave={() => setShowFolioHelp(false)}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setShowFolioHelp(v => !v)}
+                              aria-label="Ver dónde está el número de folio en el bono FONASA"
+                              aria-expanded={showFolioHelp}
+                              className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#6F3FB0] text-white hover:bg-[#552691] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary transition"
+                            >
+                              <AlertCircle size={13} aria-hidden="true" />
+                            </button>
+
+                            {showFolioHelp && (
+                              <div
+                                role="tooltip"
+                                className="absolute z-40 bottom-full left-1/2 -translate-x-1/2 sm:left-0 sm:translate-x-0 mb-2 w-72 sm:w-80 rounded-2xl bg-white border border-secondary/35 shadow-2xl p-3 text-left"
+                              >
+                                <div className="text-xs font-extrabold text-[#552691] mb-1.5">
+                                  ¿Dónde está el N.º de folio?
+                                </div>
+                                <img
+                                  src={ejemploBonoImg}
+                                  alt="Ejemplo de bono FONASA señalando el número de folio arriba a la derecha"
+                                  className="w-full h-auto rounded-lg border border-slate-200 mb-2"
+                                />
+                                <p className="text-[11px] text-slate-600 leading-snug">
+                                  Lo encuentras en la <strong>esquina superior derecha</strong> de tu bono (donde dice <code>N° ...</code>).
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowFolioHelp(false)
+                                    setShowFonasaGuide(true)
+                                  }}
+                                  className="mt-1.5 text-[11px] font-bold text-[#0D8E96] hover:underline"
+                                >
+                                  Ver guía detallada paso a paso →
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                         <input
                           id="pac-folio"
                           type="text"
@@ -660,7 +721,7 @@ export default function Reservar(){
                           className="input text-sm"
                           value={paciente.fonasaFolio || ''}
                           onChange={e => updatePaciente({ fonasaFolio: e.target.value.replace(/\s+/g, '') })}
-                          placeholder="Ej. 123456789"
+                          placeholder="Ej. 425453281"
                         />
                         <p className="text-[11px] text-surface-muted mt-1">
                           Obligatorio para que el profesional active tu bono en FONASA.
@@ -789,6 +850,11 @@ export default function Reservar(){
           </aside>
         </div>
       </div>
+      <FonasaGuideModal
+        open={showFonasaGuide}
+        onClose={() => setShowFonasaGuide(false)}
+        psicologo={p}
+      />
     </div>
   )
 }
