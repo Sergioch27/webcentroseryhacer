@@ -50,11 +50,32 @@ export default function PagoResultado(){
       const data = await Api.verifyPayment(reservaId, urlToken || undefined)
       setBooking(data)
 
+      const isFonasaBooking =
+        data.tipoPago === 'fonasa' ||
+        data.prevision === 'fonasa' ||
+        data.bookingStatus === 'pendiente_validacion_fonasa' ||
+        data.paymentStatus === 'pendiente_validacion_fonasa' ||
+        data.status === 'pending_fonasa'
+
+      if (isFonasaBooking && (data.bookingStatus === 'pendiente_validacion_fonasa' || data.paymentStatus === 'pendiente_validacion_fonasa' || data.status === 'pending_fonasa')) {
+        sessionStorage.removeItem('syhBookingIdemp')
+        sessionStorage.removeItem('patientRequest')
+        setState('confirmed')
+        setMessage(
+          `Recibimos tu reserva y tu Bono FONASA${data.fonasaBonoFolio ? ` (Folio ${data.fonasaBonoFolio})` : ''}. Tu horario quedó resguardado y el profesional validará tu bono.`
+        )
+        return 'done'
+      }
+
       if (data.status === 'confirmed' || ['confirmada', 'reprogramada'].includes(data.bookingStatus)) {
         sessionStorage.removeItem('syhBookingIdemp')
         sessionStorage.removeItem('patientRequest')
         setState('confirmed')
-        setMessage('Tu pago fue aprobado por Transbank y tu hora quedó confirmada.')
+        setMessage(
+          isFonasaBooking
+            ? 'Tu Bono FONASA fue validado y tu hora quedó confirmada.'
+            : 'Tu pago fue aprobado por Transbank y tu hora quedó confirmada.'
+        )
         return 'done'
       }
 

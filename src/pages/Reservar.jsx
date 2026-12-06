@@ -175,11 +175,16 @@ export default function Reservar(){
         booking_origin: 'centro_paciente',
       }
       const result = await Api.createBooking(payload)
+      const isFonasaResponse =
+        result?.tipoPago === 'fonasa' ||
+        result?.status === 'pending_fonasa' ||
+        result?.bookingStatus === 'pendiente_validacion_fonasa' ||
+        result?.paymentStatus === 'pendiente_validacion_fonasa'
+
       if (
         result.status === 'confirmed' ||
         result.bookingStatus === 'confirmada' ||
-        result.status === 'pending_fonasa' ||
-        result.bookingStatus === 'pendiente_validacion_fonasa'
+        isFonasaResponse
       ) {
         if (result?.reservaId && result?.accessToken) {
           navigate(`/pago/resultado?ref=${encodeURIComponent(result.reservaId)}&t=${encodeURIComponent(result.accessToken)}`)
@@ -188,6 +193,14 @@ export default function Reservar(){
         navigate(`/confirmacion/${result.reservaId}`)
         return
       }
+
+      // Bloqueo de seguridad: una reserva FONASA JAMÁS debe redirigir a Transbank/Webpay
+      if (isFonasa) {
+        throw new Error(
+          'El servidor aún no tiene habilitada la recepción de reservas FONASA sin Transbank. Actualiza el backend del Panel Admin antes de confirmar con bono FONASA.'
+        )
+      }
+
       if (result?.payment?.url && result?.payment?.token) {
         submitTransbankPostForm(result.payment.url, result.payment.token)
         return
