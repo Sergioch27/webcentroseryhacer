@@ -63,6 +63,7 @@ export default function PsychologistReviews({ psicologo }){
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(6)
 
   const summary = data?.summary || {
     ratingAvg: Number(psicologo?.ratingAvg || 0),
@@ -413,15 +414,15 @@ export default function PsychologistReviews({ psicologo }){
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map(rev => (
+          {items.slice(0, visibleCount).map(rev => (
             <article key={rev.id} className="rounded-2xl border border-surface-border/80 bg-white p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-full bg-brand/10 text-[#0B7A81] font-bold text-xs flex items-center justify-center shrink-0" aria-hidden="true">
-                    {rev.authorLabel === 'Paciente verificado' ? <ShieldCheck size={16} /> : rev.authorLabel.slice(0, 2).toUpperCase()}
+                    {rev.authorLabel === 'Paciente verificado' ? <ShieldCheck size={16} /> : (rev.initials || rev.authorLabel.slice(0, 2)).toUpperCase()}
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-surface-fg flex items-center gap-1.5">
+                    <div className="text-sm font-bold text-surface-fg flex flex-wrap items-center gap-1.5">
                       <span>{rev.authorLabel}</span>
                       {rev.verified && (
                         <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
@@ -429,9 +430,17 @@ export default function PsychologistReviews({ psicologo }){
                           Verificado
                         </span>
                       )}
+                      {(rev.source === 'doctoralia' || rev.sourceLabel) && (
+                        <span className="inline-flex items-center text-[11px] font-semibold text-[#0B7A81] bg-[#E6F7F8] border border-brand/30 px-2 py-0.5 rounded-full">
+                          {rev.sourceLabel || 'Doctoralia'}
+                        </span>
+                      )}
                     </div>
-                    <div className="text-xs text-surface-muted flex items-center gap-2">
+                    <div className="text-xs text-surface-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       {rev.createdAtIso && <span>{formatReviewDate(rev.createdAtIso)}</span>}
+                      {rev.service && rev.service !== 'Otro' && (
+                        <span>· {rev.service}</span>
+                      )}
                       {rev.modality && (
                         <span className="capitalize">· Atención {rev.modality}</span>
                       )}
@@ -458,6 +467,18 @@ export default function PsychologistReviews({ psicologo }){
               )}
             </article>
           ))}
+
+          {items.length > visibleCount && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount(c => c + 10)}
+                className="btn btn-outline text-xs sm:text-sm"
+              >
+                Ver más valoraciones ({items.length - visibleCount} restantes)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
