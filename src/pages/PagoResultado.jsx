@@ -417,57 +417,72 @@ export default function PagoResultado(){
         </div>
       </div>
 
-      {/* Borrador DTE 41 */}
-      {state === 'confirmed' && draft && (
-        <section className="card p-6 space-y-4 border-amber-300">
-          <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-2.5 text-amber-950">
-            <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="text-xs sm:text-sm">
-              <div className="font-extrabold tracking-wide uppercase">
-                {draft.watermark || 'BORRADOR — SIN VALIDEZ TRIBUTARIA'}
+      {/* Documento DTE 41 (solo definitivo si environment === PRODUCCION && siiAccepted && deliveryReady) */}
+      {state === 'confirmed' && draft && (() => {
+        const isOfficialDte =
+          (draft.environment === 'PRODUCCION' || draft.siiEnvironment === 'PRODUCCION') &&
+          draft.siiAccepted === true &&
+          draft.deliveryReady === true
+        return (
+          <section className={`card p-6 space-y-4 ${isOfficialDte ? 'border-emerald-300' : 'border-amber-300'}`}>
+            {!isOfficialDte ? (
+              <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-2.5 text-amber-950">
+                <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs sm:text-sm">
+                  <div className="font-extrabold tracking-wide uppercase">
+                    {draft.watermark || 'BORRADOR — SIN VALIDEZ TRIBUTARIA'}
+                  </div>
+                  <p className="text-amber-900 mt-0.5">
+                    Previsualización de Boleta Exenta (DTE 41) en entorno de certificación/pruebas sin validez tributaria definitiva.
+                  </p>
+                </div>
               </div>
-              <p className="text-amber-900 mt-0.5">
-                Previsualización de Boleta Exenta (DTE 41) en modo pruebas sin consumo de folios ni envío al SII.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-surface-fg text-sm">
-              <FileText size={17} className="text-[#552691]" aria-hidden="true" />
-              <span>{draft.tipoNombre || 'Boleta Exenta'} (DTE 41) · Ref {draft.externalId}</span>
-            </div>
-            {draft.hasRemotePdf && (
-              <button
-                type="button"
-                disabled={downloadingPdf}
-                onClick={handleDownloadPdf}
-                className="btn btn-outline text-xs py-1.5 min-h-[36px]"
-              >
-                <Download size={14} aria-hidden="true" />
-                {downloadingPdf ? 'Descargando…' : 'Descargar PDF borrador'}
-              </button>
+            ) : (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm text-emerald-900 font-semibold">
+                <CheckCircle2 size={16} className="text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>Boleta Exenta Electrónica (DTE 41) aceptada por el SII{draft.folio ? ` · Folio N.º ${draft.folio}` : ''}.</span>
+              </div>
             )}
-          </div>
 
-          {draft.items?.[0]?.descripcion && (
-            <p className="text-xs text-surface-muted bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
-              {draft.items[0].descripcion}
-            </p>
-          )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-surface-fg text-sm">
+                <FileText size={17} className="text-[#552691]" aria-hidden="true" />
+                <span>
+                  {draft.tipoNombre || 'Boleta Exenta'} (DTE 41) · {isOfficialDte && draft.folio ? `Folio ${draft.folio}` : `Ref ${draft.externalId}`}
+                </span>
+              </div>
+              {draft.hasRemotePdf && (
+                <button
+                  type="button"
+                  disabled={downloadingPdf}
+                  onClick={handleDownloadPdf}
+                  className="btn btn-outline text-xs py-1.5 min-h-[36px]"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  {downloadingPdf ? 'Descargando…' : (isOfficialDte ? 'Descargar Boleta PDF' : 'Descargar PDF borrador')}
+                </button>
+              )}
+            </div>
 
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm space-y-1">
-            <div className="flex justify-between text-surface-muted">
-              <span>IVA (Exento)</span>
-              <span>{toPeso(0)}</span>
+            {draft.items?.[0]?.descripcion && (
+              <p className="text-xs text-surface-muted bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                {draft.items[0].descripcion}
+              </p>
+            )}
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm space-y-1">
+              <div className="flex justify-between text-surface-muted">
+                <span>IVA (Exento)</span>
+                <span>{toPeso(0)}</span>
+              </div>
+              <div className="flex justify-between font-extrabold text-surface-fg">
+                <span>{isOfficialDte ? 'Total Boleta DTE 41' : 'Total borrador DTE 41'}</span>
+                <span>{toPeso(draft.totales?.totalFinal || booking.monto)}</span>
+              </div>
             </div>
-            <div className="flex justify-between font-extrabold text-surface-fg">
-              <span>Total borrador DTE 41</span>
-              <span>{toPeso(draft.totales?.totalFinal || booking.monto)}</span>
-            </div>
-          </div>
-        </section>
-      )}
+          </section>
+        )
+      })()}
     </div>
   )
 }
