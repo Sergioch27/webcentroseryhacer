@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MapPin, Video, Building2, Clock, CalendarCheck, ChevronRight, GraduationCap } from 'lucide-react'
+import { MapPin, Video, Building2, Clock, CalendarCheck, ChevronRight, GraduationCap, PlayCircle } from 'lucide-react'
 import ReviewStars from './ReviewStars'
 import CompactThreeDayCalendar from './CompactThreeDayCalendar'
 import { toPeso } from '../lib/dates'
@@ -82,6 +82,15 @@ export default function PsychCard({ p, variant = 'vertical' }){
                 {minDuracion} min
               </span>
               {p.experiencia && <span>· {p.experiencia}</span>}
+              {p.presentationVideo?.hasVideo && (
+                <Link
+                  to={`/psicologos/${p.id}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2 py-0.5 text-[11px] font-bold hover:bg-[#A168DE] hover:text-white transition"
+                >
+                  <PlayCircle size={12} aria-hidden="true" />
+                  <span>Vídeo</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>

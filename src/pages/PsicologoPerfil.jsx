@@ -16,6 +16,7 @@ import { usePsychologist } from '../hooks/usePsychologists'
 import ReviewStars from '../components/ReviewStars'
 import ScheduleGrid from '../components/ScheduleGrid'
 import PsychologistReviews from '../components/PsychologistReviews'
+import PsychologistVideoSection from '../components/PsychologistVideoSection'
 import { toPeso } from '../lib/dates'
 import { useBookingStore } from '../lib/store'
 import { useTimezoneStore } from '../lib/timezoneStore'
@@ -177,6 +178,11 @@ export default function PsicologoPerfil(){
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-surface-fg leading-tight">
                   {p.nombre}
                 </h1>
+                {(p.titulo || p.formacion) && (
+                  <p className="text-sm font-semibold text-[#0B7A81]">
+                    {p.titulo || p.formacion}
+                  </p>
+                )}
                 {p.enfoques?.length > 0 && (
                   <p className="text-sm font-medium text-surface-muted">
                     Enfoques: {p.enfoques.join(' · ')}
@@ -246,16 +252,6 @@ export default function PsicologoPerfil(){
             </div>
           </div>
 
-          {/* Acerca del profesional */}
-          {p.bio && (
-            <div className="card p-6 space-y-3">
-              <h2 className="text-lg font-bold text-surface-fg">Acerca del profesional</h2>
-              <p className="text-sm sm:text-[15px] text-surface-muted leading-relaxed whitespace-pre-line">
-                {p.bio}
-              </p>
-            </div>
-          )}
-
           {/* Especialidades */}
           {p.especialidades?.length > 0 && (
             <div className="card p-6 space-y-3">
@@ -269,6 +265,46 @@ export default function PsicologoPerfil(){
                     {s}
                   </span>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Presentación personal */}
+          {p.bio && (
+            <div className="card p-6 space-y-3">
+              <h2 className="text-lg font-bold text-surface-fg">Presentación personal</h2>
+              <p className="text-sm sm:text-[15px] text-surface-muted leading-relaxed whitespace-pre-line">
+                {p.bio}
+              </p>
+            </div>
+          )}
+
+          {/* Vídeo de presentación: Conoce a tu psicólogo */}
+          <PsychologistVideoSection psicologo={p} />
+
+          {/* Información adicional (formación / experiencia / población) */}
+          {(p.formacion || p.experiencia || p.poblacion) && (
+            <div className="card p-6 space-y-3">
+              <h2 className="text-lg font-bold text-surface-fg">Formación y experiencia</h2>
+              <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                {p.formacion && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Acreditación y formación</div>
+                    <div className="text-surface-fg">{p.formacion}</div>
+                  </div>
+                )}
+                {p.experiencia && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Experiencia clínica</div>
+                    <div className="text-surface-fg">{p.experiencia}</div>
+                  </div>
+                )}
+                {p.poblacion && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5 sm:col-span-2">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Población que atiende</div>
+                    <div className="text-surface-fg">{Array.isArray(p.poblacion) ? p.poblacion.join(', ') : p.poblacion}</div>
+                  </div>
+                )}
               </div>
             </div>
           )}
