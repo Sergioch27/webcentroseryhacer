@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Play, Video, Clock, ShieldCheck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Video, Clock, ShieldCheck, Volume2 } from 'lucide-react'
 
 function formatDuration(sec){
   const total = Math.max(0, Math.round(Number(sec) || 0))
@@ -10,13 +10,57 @@ function formatDuration(sec){
 }
 
 export default function PsychologistVideoSection({ psicologo }){
-  const [activated, setActivated] = useState(false)
+  const videoRef = useRef(null)
+  const [needsUnmute, setNeedsUnmute] = useState(false)
   const video = psicologo?.presentationVideo
+
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el || !video?.hasVideo || !video?.videoUrl) return
+
+    let cancelled = false
+    el.volume = 0.7
+
+    const tryAutoplay = async () => {
+      if (cancelled) return
+      try {
+        el.muted = false
+        el.volume = 0.7
+        await el.play()
+        if (!cancelled) setNeedsUnmute(false)
+      } catch {
+        // Si el navegador bloquea autoplay con sonido en carga directa sin clic previo,
+        // iniciar automáticamente silenciado y mostrar botón destacado "Activar sonido".
+        try {
+          el.muted = true
+          await el.play()
+          if (!cancelled) setNeedsUnmute(true)
+        } catch {
+          if (!cancelled) setNeedsUnmute(false)
+        }
+      }
+    }
+
+    tryAutoplay()
+
+    return () => {
+      cancelled = true
+    }
+  }, [video?.hasVideo, video?.videoUrl])
 
   if (!video?.hasVideo || !video?.videoUrl) return null
 
   const isVertical = video.orientation === 'vertical'
   const durationLabel = formatDuration(video.durationSec)
+
+  const handleUnmute = () => {
+    const el = videoRef.current
+    if (!el) return
+    el.muted = false
+    el.volume = 0.7
+    el.play?.().catch(() => {})
+    setNeedsUnmute(false)
+  }
 
   return (
     <section
@@ -58,62 +102,42 @@ export default function PsychologistVideoSection({ psicologo }){
                 : 'relative w-full aspect-video bg-slate-900'
             }
           >
-            {!activated ? (
+            <video
+              ref={videoRef}
+              src={video.videoUrl}
+              poster={video.thumbnailUrl || undefined}
+              controls
+              autoPlay
+              playsInline
+              preload="auto"
+              onVolumeChange={(e) => {
+                if (!e.currentTarget.muted && e.currentTarget.volume > 0) {
+                  setNeedsUnmute(false)
+                }
+              }}
+              className="h-full w-full object-contain bg-black"
+            >
+              {video.subtitleUrl && (
+                <track
+                  kind="subtitles"
+                  src={video.subtitleUrl}
+                  srcLang="es"
+                  label="Español"
+                  default
+                />
+              )}
+              Tu navegador no soporta reproducción de vídeo HTML5.
+            </video>
+
+            {needsUnmute && (
               <button
                 type="button"
-                onClick={() => setActivated(true)}
-                aria-label={`Reproducir vídeo de presentación de ${psicologo.nombre}`}
-                className="group relative h-full w-full block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                onClick={handleUnmute}
+                className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#13B0B9] hover:bg-[#0D8E96] text-white px-3.5 py-1.5 text-xs font-bold shadow-lg ring-2 ring-white/80 transition"
               >
-                {video.thumbnailUrl ? (
-                  <img
-                    src={video.thumbnailUrl}
-                    alt={`Miniatura del vídeo de presentación de ${psicologo.nombre}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                ) : (
-                  <div className="h-full w-full bg-gradient-to-br from-[#0E8E96] via-[#5E4798] to-[#C8844A] flex items-center justify-center">
-                    <span className="text-white/90 text-sm font-semibold px-4 text-center">
-                      Vídeo de presentación de {psicologo.nombre}
-                    </span>
-                  </div>
-                )}
-
-                <div
-                  className="absolute inset-0 bg-slate-950/30 group-hover:bg-slate-950/20 transition-colors flex flex-col items-center justify-center gap-3 p-4"
-                  aria-hidden="true"
-                >
-                  <span className="h-16 w-16 sm:h-18 sm:w-18 rounded-full bg-[#13B0B9] group-hover:bg-[#0D8E96] text-white shadow-2xl ring-4 ring-white/40 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-                    <Play size={28} fill="currentColor" className="ml-1" />
-                  </span>
-                  <span className="rounded-full bg-white/95 text-surface-fg px-4 py-1.5 text-xs sm:text-sm font-bold shadow-md">
-                    Ver presentación{durationLabel ? ` (${durationLabel})` : ''}
-                  </span>
-                </div>
+                <Volume2 size={14} aria-hidden="true" />
+                <span>Activar sonido</span>
               </button>
-            ) : (
-              <video
-                src={video.videoUrl}
-                poster={video.thumbnailUrl || undefined}
-                controls
-                autoPlay
-                playsInline
-                preload="metadata"
-                className="h-full w-full object-contain bg-black"
-              >
-                {video.subtitleUrl && (
-                  <track
-                    kind="subtitles"
-                    src={video.subtitleUrl}
-                    srcLang="es"
-                    label="Español"
-                    default
-                  />
-                )}
-                Tu navegador no soporta reproducción de vídeo HTML5.
-              </video>
             )}
           </div>
         </div>
