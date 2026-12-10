@@ -12,11 +12,13 @@ import {
   Sparkles,
   Info,
 } from 'lucide-react'
-import { usePsychologist } from '../hooks/usePsychologists'
+import { usePsychologist, usePsychologists } from '../hooks/usePsychologists'
 import ReviewStars from '../components/ReviewStars'
 import ScheduleGrid from '../components/ScheduleGrid'
 import PsychologistReviews from '../components/PsychologistReviews'
 import PsychologistVideoSection from '../components/PsychologistVideoSection'
+import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
+import Breadcrumbs, { buildBreadcrumbJsonLd } from '../components/Breadcrumbs'
 import { toPeso } from '../lib/dates'
 import { useBookingStore } from '../lib/store'
 import { useTimezoneStore } from '../lib/timezoneStore'
@@ -29,9 +31,24 @@ export default function PsicologoPerfil(){
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: p, isLoading, error, refetch } = usePsychologist(id)
+  const { data: allPsychologists = [] } = usePsychologists({})
   const { setPsicologo, setServicio, setFechaHoraIso } = useBookingStore()
   const { isOutsideChile } = useTimezoneStore()
   const [imgError, setImgError] = useState(false)
+
+  // Redirigir URL antigua con UID a la URL canónica con slug legible
+  useEffect(() => {
+    if (p?.slug && id && id !== p.slug) {
+      navigate(`/psicologos/${p.slug}`, { replace: true })
+    }
+  }, [p?.slug, id, navigate])
+
+  const relatedPsychologists = useMemo(() => {
+    if (!p?.id || !Array.isArray(allPsychologists)) return []
+    return allPsychologists
+      .filter(other => other.id !== p.id && other.uid !== p.uid)
+      .slice(0, 3)
+  }, [allPsychologists, p?.id, p?.uid])
 
   const servicios = useMemo(() => {
     const duraciones = Array.isArray(p?.duraciones) && p.duraciones.length
@@ -133,17 +150,115 @@ export default function PsicologoPerfil(){
     navigate(`/reservar/${p.id}`)
   }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Physician',
+  const canonicalPath = `/psicologos/${p.slug || p.id}`
+  const canonicalUrl = buildAbsoluteUrl(canonicalPath)
+  const locationLabel = p.comuna ? ` en ${p.comuna}` : ' en Chile'
+  const seoTitle = `${p.nombre} | Psicólogo${locationLabel} – Centro Ser y Hacer`
+
+  const modalidadesText =
+    p.modalidades?.includes('presencial') && p.modalidades?.includes('online')
+      ? 'atención presencial y online'
+      : p.modalidades?.includes('presencial')
+        ? 'atención presencial'
+        : 'atención online'
+  const espSnippet = p.especialidades?.length
+    ? ` Especialidades: ${p.especialidades.slice(0, 3).join(', ')}.`
+    : ''
+  const bioSnippet = p.bio
+    ? `${String(p.bio).replace(/\s+/g, ' ').trim().slice(0, 110)}`
+    : ''
+  const seoDescription = (
+    bioSnippet
+      ? `${p.nombre} en Centro Ser y Hacer (${modalidadesText}). ${bioSnippet}`
+      : `Conoce el perfil profesional de ${p.nombre} en Centro Ser y Hacer.${espSnippet} Opciones de ${modalidadesText}.`
+  ).slice(0, 160)
+
+  const breadcrumbItems = [
+    { label: 'Inicio', to: '/' },
+    { label: 'Psicólogos', to: '/psicologos' },
+    { label: p.nombre },
+  ]
+
+  const personSchema = {
+    '@type': 'Person',
+    '@id': `${canonicalUrl}#person`,
     name: p.nombre,
-    description: p.bio,
-    medicalSpecialty: p.especialidades,
-    areaServed: p.comuna,
+    jobTitle: p.titulo || 'Psicólogo Clínico',
+    url: canonicalUrl,
+    ...(p.fotoUrl ? { image: p.fotoUrl } : {}),
+    ...(p.bio ? { description: String(p.bio).slice(0, 400) } : {}),
+    ...(p.especialidades?.length ? { knowsAbout: p.especialidades } : {}),
+    worksFor: {
+      '@type': 'MedicalClinic',
+      name: 'Centro Ser y Hacer',
+      url: buildAbsoluteUrl('/'),
+    },
+    ...(p.comuna
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: p.comuna,
+            addressCountry: 'CL',
+          },
+        }
+      : {}),
+    ...(p.ratingCount > 0 && p.ratingAvg > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: Number(p.ratingAvg),
+            reviewCount: Number(p.ratingCount),
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
   }
+
+  const profilePageSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: canonicalUrl,
+    name: seoTitle,
+    mainEntity: personSchema,
+  }
+
+  const videoSchema = p.presentationVideo?.hasVideo && p.presentationVideo?.videoUrl && p.presentationVideo?.thumbnailUrl
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'VideoObject',
+        name: `Presentación profesional de ${p.nombre} – Centro Ser y Hacer`,
+        description: seoDescription,
+        thumbnailUrl: [p.presentationVideo.thumbnailUrl],
+        contentUrl: p.presentationVideo.videoUrl,
+        ...(p.presentationVideo.durationSec
+          ? { duration: `PT${Math.max(1, Math.round(Number(p.presentationVideo.durationSec)))}S` }
+          : {}),
+        uploadDate: p.presentationVideo.version
+          ? new Date(Number(p.presentationVideo.version)).toISOString()
+          : new Date().toISOString(),
+      }
+    : null
+
+  const jsonLdSchemas = [
+    profilePageSchema,
+    buildBreadcrumbJsonLd(breadcrumbItems),
+    ...(videoSchema ? [videoSchema] : []),
+  ]
 
   return (
     <div className="container py-6 sm:py-10">
+      <SeoHead
+        title={seoTitle}
+        description={seoDescription}
+        canonicalPath={canonicalPath}
+        image={p.fotoUrl || undefined}
+        type="profile"
+        jsonLd={jsonLdSchemas}
+      />
+
+      <Breadcrumbs items={breadcrumbItems} />
+
       <div className="mb-5">
         <Link to="/psicologos" className="inline-flex items-center gap-1.5 text-sm font-medium text-surface-muted hover:text-[#0E8C94] transition-colors">
           <ArrowLeft size={16} aria-hidden="true" />
@@ -322,6 +437,49 @@ export default function PsicologoPerfil(){
               </p>
             </div>
           </div>
+          {/* Enlaces internos a otros profesionales relacionados (evita páginas huérfanas) */}
+          {relatedPsychologists.length > 0 && (
+            <section className="card p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-surface-fg">
+                  Otros profesionales de Centro Ser y Hacer
+                </h2>
+                <Link to="/psicologos" className="text-xs font-bold text-[#0E8C94] hover:underline">
+                  Ver todos →
+                </Link>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {relatedPsychologists.map(other => (
+                  <Link
+                    key={other.id}
+                    to={`/psicologos/${other.slug || other.id}`}
+                    className="rounded-xl border border-surface-border/80 bg-[#FAFDFD] p-3 hover:border-brand/50 transition flex items-center gap-3"
+                  >
+                    {other.fotoUrl ? (
+                      <img
+                        src={other.fotoUrl}
+                        alt={other.nombre}
+                        loading="lazy"
+                        width={44}
+                        height={44}
+                        className="h-11 w-11 rounded-xl object-cover shrink-0 bg-slate-100"
+                      />
+                    ) : (
+                      <div className="h-11 w-11 rounded-xl bg-brand/10 text-[#0B7A81] font-bold text-xs flex items-center justify-center shrink-0">
+                        {getInitials(other.nombre)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-surface-fg truncate">{other.nombre}</div>
+                      <div className="text-[11px] text-surface-muted truncate">
+                        {other.comuna || 'Atención online'}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </section>
 
         {/* Columna derecha sticky: Widget interactivo de reserva */}
@@ -431,8 +589,6 @@ export default function PsicologoPerfil(){
           </div>
         </aside>
       </div>
-
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </div>
   )
 }

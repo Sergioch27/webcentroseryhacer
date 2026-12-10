@@ -2,9 +2,34 @@ Options -MultiViews
 RewriteEngine On
 RewriteBase /
 
-# No redirigir archivos o directorios reales (JS, CSS, imágenes, favicon)
+# Compresión GZIP para mejorar LCP y transferencia móvil
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/json image/svg+xml application/xml
+</IfModule>
+
+# Caché inteligente: assets con hash 1 año; index.html sin caché
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/avif "access plus 1 year"
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# No redirigir archivos o directorios reales (JS, CSS, imágenes, robots.txt, favicon)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 
-# Enviar todas las rutas SPA (/pago/resultado, /gestionar/:id, /psicologos/:id, etc.) a index.html
+# Enviar todas las rutas SPA (/pago/resultado, /gestionar/:id, /psicologos/:slug, etc.) a index.html
 RewriteRule ^ index.html [QSA,L]

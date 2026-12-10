@@ -13,6 +13,8 @@ import {
 import { usePsychologists } from '../hooks/usePsychologists'
 import PsychCard from '../components/PsychCard'
 import TimezoneBanner from '../components/TimezoneBanner'
+import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
+import Breadcrumbs, { buildBreadcrumbJsonLd } from '../components/Breadcrumbs'
 
 const ESPECIALIDADES = ['Ansiedad','Estrés','Depresión','Pareja','Familia','Duelo','Autoestima','Trauma']
 const MODALIDADES = [
@@ -157,8 +159,43 @@ export default function Psicologos(){
     filters.precioMax && { key: 'precioMax', label: `Hasta $${Number(filters.precioMax).toLocaleString('es-CL')}` },
   ].filter(Boolean)
 
+  const hasDynamicFilters = Boolean(
+    filters.q || filters.especialidad || filters.modalidad || filters.comuna || filters.enfoque || filters.precioMax || filters.page > 1
+  )
+  const dirBreadcrumbs = [
+    { label: 'Inicio', to: '/' },
+    { label: 'Psicólogos' },
+  ]
+  const directoryJsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Directorio de Psicólogos en Providencia y Online – Centro Ser y Hacer',
+      url: buildAbsoluteUrl('/psicologos'),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: filteredData.length,
+        itemListElement: filteredData.slice(0, 20).map((prof, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: prof.nombre,
+          url: buildAbsoluteUrl(`/psicologos/${prof.slug || prof.id}`),
+        })),
+      },
+    },
+    buildBreadcrumbJsonLd(dirBreadcrumbs),
+  ]
+
   return (
     <div className="container py-8 sm:py-10">
+      <SeoHead
+        title="Psicólogos en Providencia y Online | Directorio – Centro Ser y Hacer"
+        description="Explora nuestro directorio de psicólogos clínicos en Providencia, Santiago y atención online en todo Chile. Filtra por especialidad, modalidad y agenda tu hora."
+        canonicalPath="/psicologos"
+        noIndex={hasDynamicFilters}
+        jsonLd={directoryJsonLd}
+      />
+      <Breadcrumbs items={dirBreadcrumbs} />
       {/* Encabezado y barra de vista / conteo */}
       <div className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>

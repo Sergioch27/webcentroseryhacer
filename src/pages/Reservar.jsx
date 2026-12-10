@@ -27,6 +27,7 @@ import { usePsychologist } from '../hooks/usePsychologists'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
 import TimezoneBanner from '../components/TimezoneBanner'
+import SeoHead from '../components/SeoHead'
 import FonasaGuideModal, { CENTRO_RUT_FONASA } from '../components/FonasaGuideModal'
 import ejemploBonoImg from '../assets/ejemplo-bono-fonasa.jpg'
 import { useBookingStore } from '../lib/store'
@@ -277,6 +278,11 @@ export default function Reservar(){
 
   return (
     <div className="min-h-full">
+      <SeoHead
+        title={`Reservar hora con ${p.nombre} | Centro Ser y Hacer`}
+        description="Reserva de consulta psicológica en línea."
+        noIndex
+      />
       <div className="container py-6 sm:py-10">
         {/* Navegación de regreso */}
         <div className="mb-4">

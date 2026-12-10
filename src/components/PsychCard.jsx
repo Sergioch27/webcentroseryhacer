@@ -45,7 +45,7 @@ export default function PsychCard({ p, variant = 'vertical' }){
           )}
 
           <div className="flex-1 min-w-0">
-            <Link to={`/psicologos/${p.id}`} className="focus-visible:outline-none focus-visible:underline">
+            <Link to={`/psicologos/${p.slug || p.id}`} className="focus-visible:outline-none focus-visible:underline">
               <h3 className="font-display text-lg sm:text-xl font-bold text-surface-fg group-hover:text-[#0E8C94] transition-colors leading-snug">
                 {p.nombre}
               </h3>
@@ -84,7 +84,7 @@ export default function PsychCard({ p, variant = 'vertical' }){
               {p.experiencia && <span>· {p.experiencia}</span>}
               {p.presentationVideo?.hasVideo && (
                 <Link
-                  to={`/psicologos/${p.id}`}
+                  to={`/psicologos/${p.slug || p.id}`}
                   className="inline-flex items-center gap-1 rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2 py-0.5 text-[11px] font-bold hover:bg-[#A168DE] hover:text-white transition"
                 >
                   <PlayCircle size={12} aria-hidden="true" />

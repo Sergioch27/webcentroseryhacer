@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /reservar/
+Disallow: /pago/
+Disallow: /pago-resultado
+Disallow: /gestionar/
+Disallow: /confirmacion/
+Disallow: /reserva/
+Disallow: /mi-cuenta
+
+Sitemap: https://centroseryhacer.com/sitemap.xml

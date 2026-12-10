@@ -11,8 +11,10 @@ import {
 } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import PsychCard from '../components/PsychCard'
+import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
 import { usePsychologists } from '../hooks/usePsychologists'
-import heroBannerImg from '../assets/Dos perfiles, una espiral.png'
+import heroBannerDesktop from '../assets/hero-banner-1600.jpg'
+import heroBannerMobile from '../assets/hero-banner-800.jpg'
 
 function CardSkeleton(){
   return (
@@ -37,24 +39,62 @@ export default function Home(){
   const { data: psicologos, isLoading, error, refetch } = usePsychologists({ orden: 'rating' })
   const featured = (psicologos || []).slice(0, 3)
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'MedicalClinic',
-    name: 'Centro Ser y Hacer',
-    url: '/',
-    medicalSpecialty: 'Psychology',
-    department: featured.map(p => ({ '@type':'Physician', name: p.nombre }))
-  }
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'MedicalClinic',
+      '@id': `${buildAbsoluteUrl('/')}#organization`,
+      name: 'Centro Ser y Hacer',
+      legalName: 'Servicios de Psicología Ser y Hacer Ltda.',
+      url: buildAbsoluteUrl('/'),
+      logo: 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png',
+      medicalSpecialty: 'Psychology',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Guardia Vieja 255, Of. 1005',
+        addressLocality: 'Providencia',
+        addressRegion: 'Región Metropolitana',
+        addressCountry: 'CL',
+      },
+      areaServed: [
+        { '@type': 'City', name: 'Providencia' },
+        { '@type': 'City', name: 'Santiago' },
+        { '@type': 'Country', name: 'Chile' },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Centro Ser y Hacer',
+      url: buildAbsoluteUrl('/'),
+      inLanguage: 'es-CL',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${buildAbsoluteUrl('/psicologos')}?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ]
 
   return (
     <div>
+      <SeoHead
+        title="Centro Ser y Hacer | Psicólogos en Providencia y Atención Online en Chile"
+        description="Encuentra al psicólogo que mejor se adapte a tus necesidades en Centro Ser y Hacer. Atención presencial en Providencia y sesiones online en todo Chile."
+        canonicalPath="/"
+        jsonLd={jsonLd}
+      />
       {/* Hero banner responsive: art-directed para móvil, tablet, laptop y pantallas ultra-anchas */}
       <section className="relative overflow-hidden border-b border-slate-300/80 bg-gradient-to-r from-[#CBECEF] via-[#F7F2E9] to-[#EAE0F8]">
-        {/* MÓVIL (< md): ilustración completa en relación 16:10 / 16:9 sin recortar los perfiles */}
+        {/* MÓVIL (< md): ilustración optimizada 800px sin recortar los perfiles */}
         <div className="md:hidden relative w-full aspect-[16/10] sm:aspect-[16/9] overflow-hidden bg-[#F7F2E9]">
           <img
-            src={heroBannerImg}
+            src={heroBannerMobile}
             alt="Ilustración Centro Ser y Hacer: dos perfiles conectados por una espiral"
+            width={800}
+            height={533}
+            fetchPriority="high"
+            decoding="async"
             className="h-full w-full object-cover object-center select-none pointer-events-none"
             loading="eager"
           />
@@ -64,12 +104,16 @@ export default function Home(){
           />
         </div>
 
-        {/* TABLET / DESKTOP (>= md): ilustración centrada con tope 1680px para que nunca se corte en monitores grandes */}
+        {/* TABLET / DESKTOP (>= md): ilustración optimizada 1600px con tope 1680px */}
         <div className="hidden md:block pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="relative h-full w-full max-w-[1680px] mx-auto">
             <img
-              src={heroBannerImg}
+              src={heroBannerDesktop}
               alt=""
+              width={1600}
+              height={1067}
+              fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover object-center select-none"
               loading="eager"
             />
@@ -233,8 +277,6 @@ export default function Home(){
           </div>
         </div>
       </section>
-
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </div>
   )
 }

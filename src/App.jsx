@@ -1,18 +1,19 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { CalendarCheck, Menu, X, ShieldCheck, MapPin, Clock, Video, Building2 } from 'lucide-react'
 import Home from './pages/Home'
 import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
-import Reservar from './pages/Reservar'
-import Confirmacion from './pages/Confirmacion'
-import GestionarReserva from './pages/GestionarReserva'
-import FAQ from './pages/FAQ'
-import Legales from './pages/Legales'
-import PagoResultado from './pages/PagoResultado'
-import ResumenReserva from './pages/ResumenReserva'
-import MiCuenta from './pages/MiCuenta'
 import Toast from './components/Toast'
+
+const Reservar = lazy(() => import('./pages/Reservar'))
+const Confirmacion = lazy(() => import('./pages/Confirmacion'))
+const GestionarReserva = lazy(() => import('./pages/GestionarReserva'))
+const FAQ = lazy(() => import('./pages/FAQ'))
+const Legales = lazy(() => import('./pages/Legales'))
+const PagoResultado = lazy(() => import('./pages/PagoResultado'))
+const ResumenReserva = lazy(() => import('./pages/ResumenReserva'))
+const MiCuenta = lazy(() => import('./pages/MiCuenta'))
 
 const LOGO_URL = 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png'
 
@@ -160,6 +161,13 @@ export default function App(){
       </a>
       <Header />
       <main id="main-content" className="flex-1">
+        <Suspense
+          fallback={
+            <div className="container py-16 text-center text-sm text-surface-muted" role="status">
+              Cargando…
+            </div>
+          }
+        >
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/psicologos" element={<Psicologos />} />
@@ -187,6 +195,7 @@ export default function App(){
             }
           />
         </Routes>
+        </Suspense>
       </main>
       <Footer />
       <Toast />

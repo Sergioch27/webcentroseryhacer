@@ -20,6 +20,7 @@ import { Api, submitTransbankPostForm } from '../lib/api'
 import SlotPicker from '../components/SlotPicker'
 import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
 import { showToast } from '../components/Toast'
+import SeoHead from '../components/SeoHead'
 
 export default function GestionarReserva(){
   const { reservaId } = useParams()
@@ -170,6 +171,7 @@ export default function GestionarReserva(){
 
   return (
     <div className="container py-10 sm:py-14 max-w-4xl space-y-6">
+      <SeoHead title="Gestionar mi reserva | Centro Ser y Hacer" noIndex />
       <div className="card overflow-hidden">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
         <div className="p-6 sm:p-8 space-y-6">

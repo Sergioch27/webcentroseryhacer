@@ -169,7 +169,7 @@ export default function CompactThreeDayCalendar({ psicologo }){
                   {daySlots.length > 4 && (
                     <button
                       type="button"
-                      onClick={() => navigate(`/psicologos/${psicologo.id}`)}
+                      onClick={() => navigate(`/psicologos/${psicologo.slug || psicologo.id}`)}
                       className="text-xs font-bold text-[#07595F] hover:underline pt-0.5 text-center"
                     >
                       +{daySlots.length - 4} más
