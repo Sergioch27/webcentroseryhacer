@@ -4,6 +4,7 @@ Disallow: /reservar/
 Disallow: /pago/
 Disallow: /pago-resultado
 Disallow: /gestionar/
+Disallow: /mis-sesiones-recurrentes
 Disallow: /confirmacion/
 Disallow: /reserva/
 Disallow: /mi-cuenta

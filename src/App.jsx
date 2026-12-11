@@ -14,6 +14,7 @@ const Legales = lazy(() => import('./pages/Legales'))
 const PagoResultado = lazy(() => import('./pages/PagoResultado'))
 const ResumenReserva = lazy(() => import('./pages/ResumenReserva'))
 const MiCuenta = lazy(() => import('./pages/MiCuenta'))
+const MisSesionesRecurrentes = lazy(() => import('./pages/MisSesionesRecurrentes'))
 
 const LOGO_URL = 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png'
 
@@ -175,6 +176,7 @@ export default function App(){
           <Route path="/reservar/:psicologoId" element={<Reservar />} />
           <Route path="/confirmacion/:reservaId" element={<Confirmacion />} />
           <Route path="/gestionar/:reservaId" element={<GestionarReserva />} />
+          <Route path="/mis-sesiones-recurrentes" element={<MisSesionesRecurrentes />} />
           <Route path="/pago/resultado" element={<PagoResultado />} />
           <Route path="/pago-resultado" element={<PagoResultado />} />
           <Route path="/reserva/resumen" element={<ResumenReserva />} />

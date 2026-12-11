@@ -61,14 +61,19 @@ async function http(path, options = {}){
   })
   if (!res.ok) {
     let message = `Error ${res.status}`
+    let errorData = null
     try {
-      const data = await res.json()
-      message = data?.message || data?.error || message
+      errorData = await res.json()
+      message = errorData?.message || errorData?.error || errorData?.reason || message
     } catch {
       const text = await res.text().catch(() => '')
       if (text) message = text
     }
-    throw new Error(message)
+    const err = new Error(message)
+    err.status = res.status
+    err.code = errorData?.code || null
+    err.data = errorData
+    throw err
   }
   return res.json()
 }
@@ -237,6 +242,66 @@ export const Api = {
     if (!res.ok) throw new Error('El borrador PDF aún no está disponible para descarga.')
     const blob = await res.blob()
     return URL.createObjectURL(blob)
+  },
+  async getRecurrencePortal(recurrenceId, portalToken){
+    if (!recurrenceId || !portalToken) {
+      const err = new Error('Enlace de sesiones recurrentes incompleto o inválido.')
+      err.status = 401
+      throw err
+    }
+    const qs = buildQueryString({ recurrenceId, t: portalToken })
+    return http(`/api/public/recurrencias/mis-sesiones${qs}`, {
+      method: 'GET',
+      headers: { 'x-syh-recurrence-token': portalToken },
+    })
+  },
+  async getRecurrenceOccurrence(occId, paymentToken){
+    if (!occId || !paymentToken) {
+      const err = new Error('Enlace de pago incompleto o inválido.')
+      err.status = 401
+      throw err
+    }
+    const qs = buildQueryString({ t: paymentToken })
+    return http(`/api/public/recurrencias/sesiones/${encodeURIComponent(occId)}${qs}`, {
+      method: 'GET',
+      headers: { 'x-syh-payment-token': paymentToken },
+    })
+  },
+  async initRecurrencePayment(occId, paymentToken){
+    if (!occId || !paymentToken) {
+      const err = new Error('Token de pago requerido.')
+      err.status = 401
+      throw err
+    }
+    return http(`/api/public/recurrencias/sesiones/${encodeURIComponent(occId)}/iniciar-pago`, {
+      method: 'POST',
+      headers: { 'x-syh-payment-token': paymentToken },
+      body: JSON.stringify({ paymentToken }),
+    })
+  },
+  async confirmRecurrencePayment(occId, paymentToken){
+    if (!occId || !paymentToken) {
+      const err = new Error('Token de pago requerido.')
+      err.status = 401
+      throw err
+    }
+    return http(`/api/public/recurrencias/sesiones/${encodeURIComponent(occId)}/confirmar-pago`, {
+      method: 'POST',
+      headers: { 'x-syh-payment-token': paymentToken },
+      body: JSON.stringify({ paymentToken }),
+    })
+  },
+  async submitRecurrenceRequest(recurrenceId, portalToken, { tipo, mensaje }){
+    if (!recurrenceId || !portalToken) {
+      const err = new Error('Token de acceso requerido.')
+      err.status = 401
+      throw err
+    }
+    return http(`/api/public/recurrencias/${encodeURIComponent(recurrenceId)}/solicitud`, {
+      method: 'POST',
+      headers: { 'x-syh-recurrence-token': portalToken },
+      body: JSON.stringify({ tipo, mensaje }),
+    })
   },
   async cancelBooking(){ throw new Error('Coordina la cancelación directamente con tu psicólogo con al menos 24 horas de anticipación.') },
   async initPayment(payload){ return Api.createBooking(payload) },
