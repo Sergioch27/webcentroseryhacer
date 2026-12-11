@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { Video, Clock, ShieldCheck, Volume2 } from 'lucide-react'
+import { Video, Clock, ShieldCheck, Volume2, VolumeX, Play, Pause, Maximize2 } from 'lucide-react'
 
 function formatDuration(sec){
   const total = Math.max(0, Math.round(Number(sec) || 0))
-  if (!total) return null
+  if (!total) return '0:00'
   const mins = Math.floor(total / 60)
   const rem = total % 60
   return `${mins}:${String(rem).padStart(2, '0')}`
 }
 
 export default function PsychologistVideoSection({ psicologo }){
+  const containerRef = useRef(null)
   const videoRef = useRef(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isMuted, setIsMuted] = useState(false)
   const [needsUnmute, setNeedsUnmute] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(Number(psicologo?.presentationVideo?.durationSec) || 0)
   const video = psicologo?.presentationVideo
 
   useEffect(() => {
@@ -27,16 +32,25 @@ export default function PsychologistVideoSection({ psicologo }){
         el.muted = false
         el.volume = 0.7
         await el.play()
-        if (!cancelled) setNeedsUnmute(false)
+        if (!cancelled) {
+          setIsPlaying(true)
+          setIsMuted(false)
+          setNeedsUnmute(false)
+        }
       } catch {
-        // Si el navegador bloquea autoplay con sonido en carga directa sin clic previo,
-        // iniciar automáticamente silenciado y mostrar botón destacado "Activar sonido".
         try {
           el.muted = true
           await el.play()
-          if (!cancelled) setNeedsUnmute(true)
+          if (!cancelled) {
+            setIsPlaying(true)
+            setIsMuted(true)
+            setNeedsUnmute(true)
+          }
         } catch {
-          if (!cancelled) setNeedsUnmute(false)
+          if (!cancelled) {
+            setIsPlaying(false)
+            setNeedsUnmute(false)
+          }
         }
       }
     }
@@ -51,7 +65,32 @@ export default function PsychologistVideoSection({ psicologo }){
   if (!video?.hasVideo || !video?.videoUrl) return null
 
   const isVertical = video.orientation === 'vertical'
-  const durationLabel = formatDuration(video.durationSec)
+  const durationLabel = video.durationSec ? formatDuration(video.durationSec) : null
+  const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
+
+  const togglePlay = () => {
+    const el = videoRef.current
+    if (!el) return
+    if (el.paused) {
+      el.play().catch(() => {})
+    } else {
+      el.pause()
+    }
+  }
+
+  const toggleMute = () => {
+    const el = videoRef.current
+    if (!el) return
+    if (el.muted || el.volume === 0) {
+      el.muted = false
+      el.volume = 0.7
+      setIsMuted(false)
+      setNeedsUnmute(false)
+    } else {
+      el.muted = true
+      setIsMuted(true)
+    }
+  }
 
   const handleUnmute = () => {
     const el = videoRef.current
@@ -59,7 +98,26 @@ export default function PsychologistVideoSection({ psicologo }){
     el.muted = false
     el.volume = 0.7
     el.play?.().catch(() => {})
+    setIsMuted(false)
     setNeedsUnmute(false)
+  }
+
+  const handleSeek = (e) => {
+    const el = videoRef.current
+    if (!el || !duration) return
+    const nextTime = Number(e.target.value)
+    el.currentTime = nextTime
+    setCurrentTime(nextTime)
+  }
+
+  const handleFullscreen = () => {
+    const target = containerRef.current || videoRef.current
+    if (!target) return
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {})
+    } else {
+      target.requestFullscreen?.().catch(() => {})
+    }
   }
 
   return (
@@ -87,15 +145,18 @@ export default function PsychologistVideoSection({ psicologo }){
           )}
         </div>
 
-        {/* Contenedor con relación de aspecto reservada (evita CLS) */}
+        {/* Contenedor protegido (sin menú contextual, sin botón descargar ni abrir en pestaña nueva) */}
         <div
-          className={`relative rounded-2xl overflow-hidden border border-slate-200 ${
+          onContextMenu={(e) => e.preventDefault()}
+          className={`relative rounded-2xl overflow-hidden border border-slate-200 select-none ${
             isVertical
               ? 'bg-gradient-to-br from-[#DFF5F6] via-[#EFE6FB] to-[#FAF0E4] py-4 px-3 flex justify-center'
               : 'bg-slate-900'
           }`}
         >
           <div
+            ref={containerRef}
+            onContextMenu={(e) => e.preventDefault()}
             className={
               isVertical
                 ? 'relative w-full max-w-[320px] aspect-[9/16] rounded-xl overflow-hidden bg-slate-900 shadow-lg'
@@ -106,16 +167,29 @@ export default function PsychologistVideoSection({ psicologo }){
               ref={videoRef}
               src={video.videoUrl}
               poster={video.thumbnailUrl || undefined}
-              controls
               autoPlay
               playsInline
               preload="auto"
-              onVolumeChange={(e) => {
-                if (!e.currentTarget.muted && e.currentTarget.volume > 0) {
-                  setNeedsUnmute(false)
+              controlsList="nodownload noplaybackrate noremoteplayback"
+              disablePictureInPicture
+              disableRemotePlayback
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              onClick={togglePlay}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onLoadedMetadata={(e) => {
+                if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
+                  setDuration(e.currentTarget.duration)
                 }
               }}
-              className="h-full w-full object-contain bg-black"
+              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+              onVolumeChange={(e) => {
+                const mutedNow = e.currentTarget.muted || e.currentTarget.volume === 0
+                setIsMuted(mutedNow)
+                if (!mutedNow) setNeedsUnmute(false)
+              }}
+              className="h-full w-full object-contain bg-black cursor-pointer"
             >
               {video.subtitleUrl && (
                 <track
@@ -129,6 +203,19 @@ export default function PsychologistVideoSection({ psicologo }){
               Tu navegador no soporta reproducción de vídeo HTML5.
             </video>
 
+            {/* Botón central de Play cuando está pausado */}
+            {!isPlaying && (
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label="Reproducir vídeo"
+                className="absolute inset-0 m-auto h-16 w-16 rounded-full bg-[#13B0B9]/95 hover:bg-[#0D8E96] text-white shadow-2xl ring-4 ring-white/40 flex items-center justify-center transition"
+              >
+                <Play size={26} fill="currentColor" className="ml-0.5" />
+              </button>
+            )}
+
+            {/* Botón destacado si el navegador inició en silencio */}
             {needsUnmute && (
               <button
                 type="button"
@@ -139,6 +226,58 @@ export default function PsychologistVideoSection({ psicologo }){
                 <span>Activar sonido</span>
               </button>
             )}
+
+            {/* Barra de controles personalizada (sin opción de descarga) */}
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-transparent px-3 pt-6 pb-2.5 flex items-center gap-2.5 text-white">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Pausar vídeo' : 'Reproducir vídeo'}
+                className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition"
+              >
+                {isPlaying ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
+              </button>
+
+              <span className="text-[11px] font-mono tabular-nums text-white/90 shrink-0">
+                {formatDuration(currentTime)}
+              </span>
+
+              <input
+                type="range"
+                min={0}
+                max={duration || 1}
+                step={0.25}
+                value={Math.min(currentTime, duration || 1)}
+                onChange={handleSeek}
+                aria-label="Progreso del vídeo"
+                className="flex-1 h-1.5 accent-[#13B0B9] cursor-pointer"
+                style={{
+                  background: `linear-gradient(to right, #13B0B9 ${progressPct}%, rgba(255,255,255,0.3) ${progressPct}%)`,
+                }}
+              />
+
+              <span className="text-[11px] font-mono tabular-nums text-white/80 shrink-0">
+                {formatDuration(duration)}
+              </span>
+
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={isMuted ? 'Activar sonido' : 'Silenciar vídeo'}
+                className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition"
+              >
+                {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleFullscreen}
+                aria-label="Pantalla completa"
+                className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition"
+              >
+                <Maximize2 size={14} />
+              </button>
+            </div>
           </div>
         </div>
 
