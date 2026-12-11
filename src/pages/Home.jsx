@@ -47,7 +47,7 @@ export default function Home(){
       name: 'Centro Ser y Hacer',
       legalName: 'Servicios de Psicología Ser y Hacer Ltda.',
       url: buildAbsoluteUrl('/'),
-      logo: 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png',
+      logo: buildAbsoluteUrl('/logo-centro-ser-y-hacer.png'),
       medicalSpecialty: 'Psychology',
       address: {
         '@type': 'PostalAddress',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DateTime } from 'luxon'
 import {
@@ -115,11 +115,45 @@ function ContactSupportCard({ title, message }){
   )
 }
 
+function mapRecurrenceConflictError(err){
+  const code = String(err?.code || err?.data?.code || '').toUpperCase()
+  if (code === 'ALREADY_PAID') {
+    return {
+      phase: 'paid',
+      toastType: 'success',
+      message: 'Esta sesión ya fue pagada y confirmada anteriormente. No es necesario volver a pagar.',
+    }
+  }
+  if (code === 'PAYMENT_IN_PROGRESS') {
+    return {
+      phase: 'in_progress',
+      toastType: 'info',
+      message:
+        'Ya existe un pago en proceso para esta sesión. Si ya completaste Webpay, presiona «Verificar estado del pago» o espera unos segundos.',
+    }
+  }
+  if (code === 'SESSION_NO_LONGER_AVAILABLE') {
+    return {
+      phase: 'unavailable',
+      toastType: 'error',
+      message:
+        'El plazo de pago venció y este horario fue liberado o cancelado. Si necesitas reagendar, contáctanos o solicita un cambio desde tu portal.',
+    }
+  }
+  return {
+    phase: 'unavailable',
+    toastType: 'error',
+    message:
+      err?.message ||
+      'Esta sesión ya no está disponible para pago (puede haber sido liberada, omitida o cancelada).',
+  }
+}
+
 /* ============================================================================
  * MODO 1: Pago y confirmación de sesión individual (?occ=<occId>&t=<paymentToken>)
  * ============================================================================ */
 function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
-  const [phase, setPhase] = useState('loading') // loading | ready | confirming | paid | rejected | unavailable | error
+  const [phase, setPhase] = useState('loading') // loading | ready | confirming | in_progress | paid | rejected | unavailable | error
   const [occInfo, setOccInfo] = useState(() => {
     try {
       const raw = sessionStorage.getItem(`syhRecOccInfo:${occId}`)
@@ -131,6 +165,20 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
   const [message, setMessage] = useState('')
   const [reservaId, setReservaId] = useState(null)
   const [busyPay, setBusyPay] = useState(false)
+  const payLockRef = useRef(false)
+
+  const refreshOccurrenceSilently = useCallback(async () => {
+    try {
+      const data = await Api.getRecurrenceOccurrence(occId, paymentToken)
+      const occ = data?.occurrence || data?.sesion || data
+      if (occ && typeof occ === 'object') {
+        setOccInfo(occ)
+        if (occ.reservaId) setReservaId(occ.reservaId)
+      }
+    } catch {
+      // Silencioso si el backend no expone GET /sesiones/:occId
+    }
+  }, [occId, paymentToken])
 
   const runConfirmPayment = useCallback(async () => {
     setPhase('confirming')
@@ -158,13 +206,10 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
         return
       }
       if (err?.status === 409) {
-        if (err?.code === 'ALREADY_PAID') {
-          setPhase('paid')
-          setMessage('Esta sesión ya se encuentra pagada y confirmada.')
-        } else {
-          setPhase('unavailable')
-          setMessage(err.message || 'Esta sesión ya fue liberada o cancelada y no está disponible para pago.')
-        }
+        const mapped = mapRecurrenceConflictError(err)
+        setPhase(mapped.phase)
+        setMessage(mapped.message)
+        await refreshOccurrenceSilently()
         return
       }
       if ([401, 403, 404].includes(err?.status)) {
@@ -223,6 +268,8 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
   }, [occId, paymentToken, hasTbkReturn, runConfirmPayment])
 
   const handleStartPayment = async () => {
+    if (payLockRef.current || busyPay) return
+    payLockRef.current = true
     try {
       setBusyPay(true)
       const res = await Api.initRecurrencePayment(occId, paymentToken)
@@ -240,13 +287,11 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
       throw new Error('No se recibió el enlace de Webpay. Intenta nuevamente.')
     } catch (err) {
       if (err?.status === 409) {
-        if (err?.code === 'ALREADY_PAID') {
-          setPhase('paid')
-          setMessage('Esta sesión ya se encuentra pagada y confirmada.')
-        } else {
-          setPhase('unavailable')
-          setMessage(err.message || 'Esta sesión ya no está disponible para pago.')
-        }
+        const mapped = mapRecurrenceConflictError(err)
+        setPhase(mapped.phase)
+        setMessage(mapped.message)
+        showToast(mapped.message, mapped.toastType)
+        await refreshOccurrenceSilently()
         return
       }
       if ([401, 403, 404].includes(err?.status)) {
@@ -256,6 +301,7 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
       }
       showToast(err?.message || 'No se pudo iniciar el pago con Webpay.', 'error')
     } finally {
+      payLockRef.current = false
       setBusyPay(false)
     }
   }
@@ -306,6 +352,27 @@ function OccurrencePaymentView({ occId, paymentToken, hasTbkReturn }){
                   Código de reserva: <strong>{reservaId}</strong>
                 </div>
               )}
+            </div>
+          ) : phase === 'in_progress' ? (
+            <div className="text-center space-y-3">
+              <div className="h-14 w-14 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto">
+                <Clock size={28} aria-hidden="true" />
+              </div>
+              <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-bold text-indigo-800">
+                Pago en proceso
+              </span>
+              <h1 className="text-2xl font-extrabold text-surface-fg">Ya hay un pago en curso</h1>
+              <p className="text-sm text-surface-muted max-w-md mx-auto">{message}</p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={runConfirmPayment}
+                  className="btn btn-brand text-sm"
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  Verificar estado del pago
+                </button>
+              </div>
             </div>
           ) : phase === 'unavailable' ? (
             <div className="text-center space-y-3">
@@ -452,6 +519,8 @@ function RecurrencePortalView({ recurrenceId, portalToken }){
   const [recurrence, setRecurrence] = useState(null)
   const [sesiones, setSesiones] = useState([])
   const [payingOccId, setPayingOccId] = useState(null)
+  const portalPayLockRef = useRef(false)
+  const [portalNotice, setPortalNotice] = useState(null)
 
   const [reqTipo, setReqTipo] = useState('modificar')
   const [reqMensaje, setReqMensaje] = useState('')
@@ -492,7 +561,9 @@ function RecurrencePortalView({ recurrenceId, portalToken }){
   }, [sesiones])
 
   const handlePayFromPortal = async (sesion) => {
-    if (!sesion?.id || !sesion?.paymentToken) return
+    if (!sesion?.id || !sesion?.paymentToken || portalPayLockRef.current || payingOccId) return
+    portalPayLockRef.current = true
+    setPortalNotice(null)
     try {
       setPayingOccId(sesion.id)
       sessionStorage.setItem(
@@ -510,11 +581,16 @@ function RecurrencePortalView({ recurrenceId, portalToken }){
       }
       throw new Error('No se recibió el enlace de pago de Webpay.')
     } catch (err) {
-      showToast(err?.message || 'No se pudo iniciar el pago de esta sesión.', 'error')
       if (err?.status === 409) {
-        loadPortal()
+        const mapped = mapRecurrenceConflictError(err)
+        setPortalNotice({ type: mapped.phase === 'paid' ? 'success' : 'warning', text: mapped.message })
+        showToast(mapped.message, mapped.toastType)
+        await loadPortal()
+      } else {
+        showToast(err?.message || 'No se pudo iniciar el pago de esta sesión.', 'error')
       }
     } finally {
+      portalPayLockRef.current = false
       setPayingOccId(null)
     }
   }
@@ -592,7 +668,7 @@ function RecurrencePortalView({ recurrenceId, portalToken }){
         {canPay && (
           <button
             type="button"
-            disabled={payingOccId === s.id}
+            disabled={Boolean(payingOccId)}
             onClick={() => handlePayFromPortal(s)}
             className="btn btn-brand text-xs sm:text-sm px-4 py-2 min-h-[40px] shrink-0"
           >
@@ -659,6 +735,18 @@ function RecurrencePortalView({ recurrenceId, portalToken }){
           <CalendarClock size={19} className="text-brand" aria-hidden="true" />
           Próximas sesiones ({upcoming.length})
         </h2>
+        {portalNotice && (
+          <div
+            role="status"
+            className={`rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium ${
+              portalNotice.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-amber-200 bg-amber-50 text-amber-950'
+            }`}
+          >
+            {portalNotice.text}
+          </div>
+        )}
         {upcoming.length === 0 ? (
           <p className="text-sm text-surface-muted">No hay próximas sesiones programadas en este momento.</p>
         ) : (

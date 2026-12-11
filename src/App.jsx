@@ -16,7 +16,7 @@ const ResumenReserva = lazy(() => import('./pages/ResumenReserva'))
 const MiCuenta = lazy(() => import('./pages/MiCuenta'))
 const MisSesionesRecurrentes = lazy(() => import('./pages/MisSesionesRecurrentes'))
 
-const LOGO_URL = 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png'
+const LOGO_URL = '/logo-centro-ser-y-hacer.png'
 
 function Header() {
   const location = useLocation()

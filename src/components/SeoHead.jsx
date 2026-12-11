@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 const DEFAULT_SITE_NAME = 'Centro Ser y Hacer'
-const DEFAULT_IMAGE = 'https://www.espacioseryhacer.com/wp-content/uploads/2023/08/Nuevo_logo_header.png'
+const DEFAULT_IMAGE = '/logo-centro-ser-y-hacer.png'
 
 export function getSiteOrigin(){
   if (typeof window !== 'undefined' && window.location?.origin) {
