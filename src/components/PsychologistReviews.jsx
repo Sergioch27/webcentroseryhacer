@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { DateTime } from 'luxon'
 import {
@@ -48,6 +48,17 @@ function formatReviewDate(iso){
   return dt.toFormat("d 'de' LLLL yyyy")
 }
 
+const INITIAL_VISIBLE_REVIEWS = 3
+
+function scoreReviewRelevance(rev){
+  const textLen = String(rev?.comment || '').trim().length
+  const ratingScore = Number(rev?.rating || 0) * 10
+  const hasGoodComment = textLen >= 40 ? 30 : textLen > 0 ? 12 : 0
+  const verifiedBonus = rev?.verified !== false ? 8 : 0
+  const dateTs = rev?.createdAtIso ? Date.parse(rev.createdAtIso) || 0 : 0
+  return { primary: ratingScore + hasGoodComment + verifiedBonus, dateTs, textLen }
+}
+
 export default function PsychologistReviews({ psicologo }){
   const queryClient = useQueryClient()
   const { data, isLoading, error, refetch } = usePsychologistReviews(psicologo?.id)
@@ -63,7 +74,11 @@ export default function PsychologistReviews({ psicologo }){
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [submitted, setSubmitted] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(6)
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_REVIEWS)
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_REVIEWS)
+  }, [psicologo?.id])
 
   const summary = data?.summary || {
     ratingAvg: Number(psicologo?.ratingAvg || 0),
@@ -71,7 +86,16 @@ export default function PsychologistReviews({ psicologo }){
     distribution: psicologo?.ratingBreakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
     topTags: psicologo?.ratingTags || [],
   }
-  const items = data?.items || []
+  const items = useMemo(() => {
+    const raw = Array.isArray(data?.items) ? data.items : []
+    return [...raw].sort((a, b) => {
+      const sa = scoreReviewRelevance(a)
+      const sb = scoreReviewRelevance(b)
+      if (sb.primary !== sa.primary) return sb.primary - sa.primary
+      if (sb.dateTs !== sa.dateTs) return sb.dateTs - sa.dateTs
+      return sb.textLen - sa.textLen
+    })
+  }, [data?.items])
 
   const activeStarValue = hoverRating || rating
 
@@ -468,15 +492,26 @@ export default function PsychologistReviews({ psicologo }){
             </article>
           ))}
 
-          {items.length > visibleCount && (
-            <div className="pt-2 text-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount(c => c + 10)}
-                className="btn btn-outline text-xs sm:text-sm"
-              >
-                Ver más valoraciones ({items.length - visibleCount} restantes)
-              </button>
+          {(items.length > visibleCount || visibleCount > INITIAL_VISIBLE_REVIEWS) && (
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+              {items.length > visibleCount && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(c => c + 6)}
+                  className="btn btn-outline text-xs sm:text-sm"
+                >
+                  Ver más valoraciones ({items.length - visibleCount} restantes)
+                </button>
+              )}
+              {visibleCount > INITIAL_VISIBLE_REVIEWS && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(INITIAL_VISIBLE_REVIEWS)}
+                  className="btn btn-outline text-xs sm:text-sm"
+                >
+                  Ver menos
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -11,6 +11,8 @@ import {
   CalendarCheck,
   Sparkles,
   Info,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { usePsychologist, usePsychologists } from '../hooks/usePsychologists'
 import ReviewStars from '../components/ReviewStars'
@@ -36,6 +38,7 @@ export default function PsicologoPerfil(){
   const { setPsicologo, setServicio, setFechaHoraIso } = useBookingStore()
   const { isOutsideChile } = useTimezoneStore()
   const [imgError, setImgError] = useState(false)
+  const [bioExpanded, setBioExpanded] = useState(false)
 
   // Redirigir solo URLs antiguas (UID o slug sin prefijo) a la URL canónica con palabra clave
   const canonicalSlug = useMemo(() => (p ? getPsychologistSlug(p) : ''), [p])
@@ -72,6 +75,7 @@ export default function PsicologoPerfil(){
 
   useEffect(() => {
     setImgError(false)
+    setBioExpanded(false)
   }, [id])
 
   useEffect(() => {
@@ -305,9 +309,9 @@ export default function PsicologoPerfil(){
         </Link>
       </div>
 
-      <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-7 items-start">
-        {/* Columna izquierda: información clínica detallada */}
-        <section className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-7 items-start">
+        {/* 1. PRESENTACIÓN (Cabecera + Bio compacta con Ver más + Vídeo) */}
+        <section className="space-y-6 lg:col-start-1">
           {/* Tarjeta principal del profesional */}
           <div className="card p-6 space-y-5">
             <div className="flex flex-col sm:flex-row items-start gap-5">
@@ -406,123 +410,49 @@ export default function PsicologoPerfil(){
             </div>
           </div>
 
-          {/* Especialidades */}
-          {p.especialidades?.length > 0 && (
-            <div className="card p-6 space-y-3">
-              <h2 className="text-lg font-bold text-surface-fg flex items-center gap-2">
-                <Sparkles size={18} className="text-secondary" aria-hidden="true" />
-                Especialidades y áreas de atención
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {p.especialidades.map(s => (
-                  <span key={s} className="badge-neutral capitalize text-xs sm:text-sm py-1 px-3">
-                    {s}
-                  </span>
-                ))}
+          {/* Presentación personal compacta con "Ver más" (texto completo en DOM para SEO) */}
+          {p.bio && (() => {
+            const bioText = String(p.bio).trim()
+            const isLongBio = bioText.length > 260 || (bioText.match(/\n/g) || []).length >= 3
+            return (
+              <div className="card p-6 space-y-3">
+                <h2 className="text-lg font-bold text-surface-fg">Presentación personal</h2>
+                <div className="relative">
+                  <p
+                    className={`text-sm sm:text-[15px] text-surface-muted leading-relaxed whitespace-pre-line transition-all ${
+                      isLongBio && !bioExpanded ? 'max-h-[144px] overflow-hidden' : ''
+                    }`}
+                  >
+                    {bioText}
+                  </p>
+                  {isLongBio && !bioExpanded && (
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-white via-white/85 to-transparent"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                {isLongBio && (
+                  <button
+                    type="button"
+                    onClick={() => setBioExpanded(v => !v)}
+                    aria-expanded={bioExpanded}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0B7A81] hover:text-[#085F65] transition focus-visible:outline-none focus-visible:underline"
+                  >
+                    <span>{bioExpanded ? 'Ver menos' : 'Ver más'}</span>
+                    {bioExpanded ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                  </button>
+                )}
               </div>
-            </div>
-          )}
-
-          {/* Presentación personal */}
-          {p.bio && (
-            <div className="card p-6 space-y-3">
-              <h2 className="text-lg font-bold text-surface-fg">Presentación personal</h2>
-              <p className="text-sm sm:text-[15px] text-surface-muted leading-relaxed whitespace-pre-line">
-                {p.bio}
-              </p>
-            </div>
-          )}
+            )
+          })()}
 
           {/* Vídeo de presentación: Conoce a tu psicólogo */}
           <PsychologistVideoSection psicologo={p} />
-
-          {/* Información adicional (formación / experiencia / población) */}
-          {(p.formacion || p.experiencia || p.poblacion) && (
-            <div className="card p-6 space-y-3">
-              <h2 className="text-lg font-bold text-surface-fg">Formación y experiencia</h2>
-              <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                {p.formacion && (
-                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
-                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Acreditación y formación</div>
-                    <div className="text-surface-fg">{p.formacion}</div>
-                  </div>
-                )}
-                {p.experiencia && (
-                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
-                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Experiencia clínica</div>
-                    <div className="text-surface-fg">{p.experiencia}</div>
-                  </div>
-                )}
-                {p.poblacion && (
-                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5 sm:col-span-2">
-                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Población que atiende</div>
-                    <div className="text-surface-fg">{Array.isArray(p.poblacion) ? p.poblacion.join(', ') : p.poblacion}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Valoraciones verificadas de pacientes */}
-          <PsychologistReviews psicologo={p} />
-
-          {/* Política de cancelación */}
-          <div className="card p-5 bg-[#FAFDFD] flex items-start gap-3 text-sm">
-            <Info size={18} className="text-brand shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1">
-              <div className="font-bold text-surface-fg">Política de cancelación y reprogramación</div>
-              <p className="text-surface-muted leading-relaxed">
-                Si necesitas cancelar o reprogramar tu sesión, coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
-              </p>
-            </div>
-          </div>
-          {/* Enlaces internos a otros profesionales relacionados (evita páginas huérfanas) */}
-          {relatedPsychologists.length > 0 && (
-            <section className="card p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-surface-fg">
-                  Otros profesionales de Centro Ser y Hacer
-                </h2>
-                <Link to="/psicologos" className="text-xs font-bold text-[#0E8C94] hover:underline">
-                  Ver todos →
-                </Link>
-              </div>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {relatedPsychologists.map(other => (
-                  <Link
-                    key={other.id}
-                    to={getPsychologistPath(other)}
-                    className="rounded-xl border border-surface-border/80 bg-[#FAFDFD] p-3 hover:border-brand/50 transition flex items-center gap-3"
-                  >
-                    {other.fotoUrl ? (
-                      <img
-                        src={other.fotoUrl}
-                        alt={other.nombre}
-                        loading="lazy"
-                        width={44}
-                        height={44}
-                        className="h-11 w-11 rounded-xl object-cover shrink-0 bg-slate-100"
-                      />
-                    ) : (
-                      <div className="h-11 w-11 rounded-xl bg-brand/10 text-[#0B7A81] font-bold text-xs flex items-center justify-center shrink-0">
-                        {getInitials(other.nombre)}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-surface-fg truncate">{other.nombre}</div>
-                      <div className="text-[11px] text-surface-muted truncate">
-                        {other.comuna || 'Atención online'}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
         </section>
 
-        {/* Columna derecha sticky: Widget interactivo de reserva */}
-        <aside className="card overflow-hidden lg:sticky lg:top-24 border-[#0D8E96]/40 shadow-lg">
+        {/* 2. RESERVA: Inmediatamente después de Presentación en móvil, y columna derecha sticky en desktop */}
+        <aside id="reservar-hora" className="card overflow-hidden lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 border-[#0D8E96]/40 shadow-lg scroll-mt-24">
           <div className="h-1.5 w-full bg-gradient-to-r from-[#13B0B9] via-[#A168DE] to-[#E0A067]" aria-hidden="true" />
           <div className="p-5 sm:p-6 space-y-5">
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-surface-border/70">
@@ -627,6 +557,111 @@ export default function PsicologoPerfil(){
           </div>
           </div>
         </aside>
+
+        {/* 3. VALORACIONES y 4. LO DEMÁS */}
+        <div className="space-y-6 lg:col-start-1">
+          {/* 3. Valoraciones verificadas de pacientes (3 relevantes + Ver más) */}
+          <PsychologistReviews psicologo={p} />
+
+          {/* 4. Especialidades y áreas de atención */}
+          {p.especialidades?.length > 0 && (
+            <div className="card p-6 space-y-3">
+              <h2 className="text-lg font-bold text-surface-fg flex items-center gap-2">
+                <Sparkles size={18} className="text-secondary" aria-hidden="true" />
+                Especialidades y áreas de atención
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {p.especialidades.map(s => (
+                  <span key={s} className="badge-neutral capitalize text-xs sm:text-sm py-1 px-3">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Información adicional (formación / experiencia / población) */}
+          {(p.formacion || p.experiencia || p.poblacion) && (
+            <div className="card p-6 space-y-3">
+              <h2 className="text-lg font-bold text-surface-fg">Formación y experiencia</h2>
+              <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                {p.formacion && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Acreditación y formación</div>
+                    <div className="text-surface-fg">{p.formacion}</div>
+                  </div>
+                )}
+                {p.experiencia && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Experiencia clínica</div>
+                    <div className="text-surface-fg">{p.experiencia}</div>
+                  </div>
+                )}
+                {p.poblacion && (
+                  <div className="rounded-xl bg-[#FAFDFD] border border-surface-border/70 p-3.5 sm:col-span-2">
+                    <div className="text-xs font-bold uppercase tracking-wide text-surface-muted mb-1">Población que atiende</div>
+                    <div className="text-surface-fg">{Array.isArray(p.poblacion) ? p.poblacion.join(', ') : p.poblacion}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Política de cancelación */}
+          <div className="card p-5 bg-[#FAFDFD] flex items-start gap-3 text-sm">
+            <Info size={18} className="text-brand shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <div className="font-bold text-surface-fg">Política de cancelación y reprogramación</div>
+              <p className="text-surface-muted leading-relaxed">
+                Si necesitas cancelar o reprogramar tu sesión, coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
+              </p>
+            </div>
+          </div>
+
+          {/* Enlaces internos a otros profesionales relacionados (evita páginas huérfanas) */}
+          {relatedPsychologists.length > 0 && (
+            <section className="card p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-surface-fg">
+                  Otros profesionales de Centro Ser y Hacer
+                </h2>
+                <Link to="/psicologos" className="text-xs font-bold text-[#0E8C94] hover:underline">
+                  Ver todos →
+                </Link>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {relatedPsychologists.map(other => (
+                  <Link
+                    key={other.id}
+                    to={getPsychologistPath(other)}
+                    className="rounded-xl border border-surface-border/80 bg-[#FAFDFD] p-3 hover:border-brand/50 transition flex items-center gap-3"
+                  >
+                    {other.fotoUrl ? (
+                      <img
+                        src={other.fotoUrl}
+                        alt={other.nombre}
+                        loading="lazy"
+                        width={44}
+                        height={44}
+                        className="h-11 w-11 rounded-xl object-cover shrink-0 bg-slate-100"
+                      />
+                    ) : (
+                      <div className="h-11 w-11 rounded-xl bg-brand/10 text-[#0B7A81] font-bold text-xs flex items-center justify-center shrink-0">
+                        {getInitials(other.nombre)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-surface-fg truncate">{other.nombre}</div>
+                      <div className="text-[11px] text-surface-muted truncate">
+                        {other.comuna || 'Atención online'}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   )
