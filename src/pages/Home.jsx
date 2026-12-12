@@ -61,6 +61,16 @@ export default function Home(){
         { '@type': 'City', name: 'Santiago' },
         { '@type': 'Country', name: 'Chile' },
       ],
+      knowsAbout: [
+        'Psicología Clínica',
+        'Psicoterapia Adultos',
+        'Ansiedad y Estrés',
+        'Depresión',
+        'Terapia de Pareja',
+        'Psicología Infanto-Juvenil',
+        'Terapia Psicológica Online',
+        'Atención Psicológica FONASA e Isapre',
+      ],
     },
     {
       '@context': 'https://schema.org',
@@ -79,8 +89,20 @@ export default function Home(){
   return (
     <div>
       <SeoHead
-        title="Centro Ser y Hacer | Psicólogos en Providencia y Atención Online en Chile"
-        description="Encuentra al psicólogo que mejor se adapte a tus necesidades en Centro Ser y Hacer. Atención presencial en Providencia y sesiones online en todo Chile."
+        title="Centro Ser y Hacer | Psicólogos en Providencia y Atención Psicológica Online en Chile"
+        description="Psicólogos clínicos en Providencia, Santiago y terapia psicológica online en todo Chile. Especialistas en ansiedad, depresión, pareja y adultos. Convenio FONASA e Isapre."
+        keywords={[
+          'psicólogos en Providencia',
+          'psicólogo Santiago',
+          'psicólogo online Chile',
+          'terapia psicológica online',
+          'centro psicológico Providencia',
+          'psicólogo FONASA',
+          'reembolso Isapre psicología',
+          'terapia de pareja Santiago',
+          'psicólogo ansiedad y depresión',
+          'Centro Ser y Hacer',
+        ]}
         canonicalPath="/"
         jsonLd={jsonLd}
       />

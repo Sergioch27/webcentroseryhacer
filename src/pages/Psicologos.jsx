@@ -15,6 +15,7 @@ import PsychCard from '../components/PsychCard'
 import TimezoneBanner from '../components/TimezoneBanner'
 import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
 import Breadcrumbs, { buildBreadcrumbJsonLd } from '../components/Breadcrumbs'
+import { getPsychologistPath } from '../lib/slugs'
 
 const ESPECIALIDADES = ['Ansiedad','Estrés','Depresión','Pareja','Familia','Duelo','Autoestima','Trauma']
 const MODALIDADES = [
@@ -179,7 +180,7 @@ export default function Psicologos(){
           '@type': 'ListItem',
           position: idx + 1,
           name: prof.nombre,
-          url: buildAbsoluteUrl(`/psicologos/${prof.slug || prof.id}`),
+          url: buildAbsoluteUrl(getPsychologistPath(prof)),
         })),
       },
     },
@@ -189,8 +190,18 @@ export default function Psicologos(){
   return (
     <div className="container py-8 sm:py-10">
       <SeoHead
-        title="Psicólogos en Providencia y Online | Directorio – Centro Ser y Hacer"
-        description="Explora nuestro directorio de psicólogos clínicos en Providencia, Santiago y atención online en todo Chile. Filtra por especialidad, modalidad y agenda tu hora."
+        title="Psicólogos en Providencia y Online | Directorio Clínico – Centro Ser y Hacer"
+        description="Explora y compara psicólogos clínicos en Providencia, Santiago y atención online en todo Chile. Filtra por especialidad, enfoque, modalidad presencial u online y FONASA o Isapre."
+        keywords={[
+          'directorio de psicólogos Chile',
+          'psicólogos en Providencia',
+          'psicólogo online Chile',
+          'agendar hora psicólogo',
+          'psicólogo clínico Santiago',
+          'psicólogo FONASA',
+          'psicólogo reembolso Isapre',
+          ...Array.from(new Set(filteredData.flatMap((prof) => prof.especialidades || []))).slice(0, 8),
+        ]}
         canonicalPath="/psicologos"
         noIndex={hasDynamicFilters}
         jsonLd={directoryJsonLd}

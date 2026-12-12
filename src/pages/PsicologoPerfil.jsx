@@ -20,6 +20,7 @@ import PsychologistVideoSection from '../components/PsychologistVideoSection'
 import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
 import Breadcrumbs, { buildBreadcrumbJsonLd } from '../components/Breadcrumbs'
 import { toPeso } from '../lib/dates'
+import { getPsychologistPath, getPsychologistSlug } from '../lib/slugs'
 import { useBookingStore } from '../lib/store'
 import { useTimezoneStore } from '../lib/timezoneStore'
 
@@ -36,12 +37,13 @@ export default function PsicologoPerfil(){
   const { isOutsideChile } = useTimezoneStore()
   const [imgError, setImgError] = useState(false)
 
-  // Redirigir URL antigua con UID a la URL canónica con slug legible
+  // Redirigir solo URLs antiguas (UID o slug sin prefijo) a la URL canónica con palabra clave
+  const canonicalSlug = useMemo(() => (p ? getPsychologistSlug(p) : ''), [p])
   useEffect(() => {
-    if (p?.slug && id && id !== p.slug) {
-      navigate(`/psicologos/${p.slug}`, { replace: true })
+    if (canonicalSlug && id && id !== canonicalSlug) {
+      navigate(`/psicologos/${canonicalSlug}`, { replace: true })
     }
-  }, [p?.slug, id, navigate])
+  }, [canonicalSlug, id, navigate])
 
   const relatedPsychologists = useMemo(() => {
     if (!p?.id || !Array.isArray(allPsychologists)) return []
@@ -150,10 +152,19 @@ export default function PsicologoPerfil(){
     navigate(`/reservar/${p.id}`)
   }
 
-  const canonicalPath = `/psicologos/${p.slug || p.id}`
+  const canonicalPath = `/psicologos/${canonicalSlug || p.id}`
   const canonicalUrl = buildAbsoluteUrl(canonicalPath)
+  const roleLabel =
+    String(p.titulo || '').toLowerCase().includes('psicóloga') ||
+    String(p.titulo || '').toLowerCase().includes('psicologa')
+      ? 'Psicóloga'
+      : 'Psicólogo'
   const locationLabel = p.comuna ? ` en ${p.comuna}` : ' en Chile'
-  const seoTitle = `${p.nombre} | Psicólogo${locationLabel} – Centro Ser y Hacer`
+  const primarySpecialty = Array.isArray(p.especialidades) && p.especialidades.length ? p.especialidades[0] : ''
+  const titleBase = primarySpecialty
+    ? `${p.nombre} | ${roleLabel}${locationLabel} · ${primarySpecialty} – Centro Ser y Hacer`
+    : `${p.nombre} | ${roleLabel}${locationLabel} – Centro Ser y Hacer`
+  const seoTitle = titleBase.length <= 72 ? titleBase : `${p.nombre} | ${roleLabel}${locationLabel} – Centro Ser y Hacer`
 
   const modalidadesText =
     p.modalidades?.includes('presencial') && p.modalidades?.includes('online')
@@ -169,9 +180,25 @@ export default function PsicologoPerfil(){
     : ''
   const seoDescription = (
     bioSnippet
-      ? `${p.nombre} en Centro Ser y Hacer (${modalidadesText}). ${bioSnippet}`
-      : `Conoce el perfil profesional de ${p.nombre} en Centro Ser y Hacer.${espSnippet} Opciones de ${modalidadesText}.`
+      ? `${p.nombre}, ${roleLabel.toLowerCase()} en Centro Ser y Hacer (${modalidadesText}). ${bioSnippet}`
+      : `Conoce a ${p.nombre}, ${roleLabel.toLowerCase()}${locationLabel} en Centro Ser y Hacer.${espSnippet} Agenda ${modalidadesText}.`
   ).slice(0, 160)
+
+  const seoKeywords = Array.from(
+    new Set(
+      [
+        p.nombre,
+        `${roleLabel.toLowerCase()} ${p.nombre}`,
+        p.comuna ? `${roleLabel.toLowerCase()} en ${p.comuna}` : null,
+        p.modalidades?.includes('online') ? `${roleLabel.toLowerCase()} online Chile` : null,
+        p.modalidades?.includes('presencial') ? `${roleLabel.toLowerCase()} presencial ${p.comuna || 'Providencia'}` : null,
+        ...(Array.isArray(p.especialidades) ? p.especialidades : []),
+        ...(Array.isArray(p.enfoques) ? p.enfoques : []),
+        ...(Array.isArray(p.poblacion) ? p.poblacion.map((pop) => `psicoterapia ${pop}`) : []),
+        'Centro Ser y Hacer',
+      ].filter(Boolean)
+    )
+  )
 
   const breadcrumbItems = [
     { label: 'Inicio', to: '/' },
@@ -179,20 +206,31 @@ export default function PsicologoPerfil(){
     { label: p.nombre },
   ]
 
+  const knowsAboutList = Array.from(
+    new Set([
+      ...(Array.isArray(p.especialidades) ? p.especialidades : []),
+      ...(Array.isArray(p.enfoques) ? p.enfoques : []),
+    ].filter(Boolean))
+  )
+
   const personSchema = {
     '@type': 'Person',
     '@id': `${canonicalUrl}#person`,
     name: p.nombre,
-    jobTitle: p.titulo || 'Psicólogo Clínico',
+    jobTitle: p.titulo || `${roleLabel} Clínico`,
     url: canonicalUrl,
     ...(p.fotoUrl ? { image: p.fotoUrl } : {}),
     ...(p.bio ? { description: String(p.bio).slice(0, 400) } : {}),
-    ...(p.especialidades?.length ? { knowsAbout: p.especialidades } : {}),
+    ...(knowsAboutList.length ? { knowsAbout: knowsAboutList } : {}),
     worksFor: {
       '@type': 'MedicalClinic',
       name: 'Centro Ser y Hacer',
       url: buildAbsoluteUrl('/'),
     },
+    areaServed: [
+      ...(p.comuna ? [{ '@type': 'City', name: p.comuna }] : []),
+      ...(p.modalidades?.includes('online') ? [{ '@type': 'Country', name: 'Chile' }] : []),
+    ],
     ...(p.comuna
       ? {
           address: {
@@ -251,6 +289,7 @@ export default function PsicologoPerfil(){
       <SeoHead
         title={seoTitle}
         description={seoDescription}
+        keywords={seoKeywords}
         canonicalPath={canonicalPath}
         image={p.fotoUrl || undefined}
         type="profile"
@@ -452,7 +491,7 @@ export default function PsicologoPerfil(){
                 {relatedPsychologists.map(other => (
                   <Link
                     key={other.id}
-                    to={`/psicologos/${other.slug || other.id}`}
+                    to={getPsychologistPath(other)}
                     className="rounded-xl border border-surface-border/80 bg-[#FAFDFD] p-3 hover:border-brand/50 transition flex items-center gap-3"
                   >
                     {other.fotoUrl ? (

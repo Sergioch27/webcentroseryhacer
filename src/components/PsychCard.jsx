@@ -4,6 +4,7 @@ import { MapPin, Video, Building2, Clock, CalendarCheck, ChevronRight, Graduatio
 import ReviewStars from './ReviewStars'
 import CompactThreeDayCalendar from './CompactThreeDayCalendar'
 import { toPeso } from '../lib/dates'
+import { getPsychologistPath } from '../lib/slugs'
 
 function getInitials(name = ''){
   return name
@@ -45,7 +46,7 @@ export default function PsychCard({ p, variant = 'vertical' }){
           )}
 
           <div className="flex-1 min-w-0">
-            <Link to={`/psicologos/${p.slug || p.id}`} className="focus-visible:outline-none focus-visible:underline">
+            <Link to={getPsychologistPath(p)} className="focus-visible:outline-none focus-visible:underline">
               <h3 className="font-display text-lg sm:text-xl font-bold text-surface-fg group-hover:text-[#0E8C94] transition-colors leading-snug">
                 {p.nombre}
               </h3>
@@ -84,7 +85,7 @@ export default function PsychCard({ p, variant = 'vertical' }){
               {p.experiencia && <span>· {p.experiencia}</span>}
               {p.presentationVideo?.hasVideo && (
                 <Link
-                  to={`/psicologos/${p.slug || p.id}`}
+                  to={getPsychologistPath(p)}
                   className="inline-flex items-center gap-1 rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2 py-0.5 text-[11px] font-bold hover:bg-[#A168DE] hover:text-white transition"
                 >
                   <PlayCircle size={12} aria-hidden="true" />
@@ -136,7 +137,7 @@ export default function PsychCard({ p, variant = 'vertical' }){
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Link to={`/psicologos/${p.id}`} className="btn btn-outline text-xs sm:text-sm px-3.5">
+          <Link to={getPsychologistPath(p)} className="btn btn-outline text-xs sm:text-sm px-3.5">
             <span>Ver perfil</span>
             <ChevronRight size={15} aria-hidden="true" />
           </Link>

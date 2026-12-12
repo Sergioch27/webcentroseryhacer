@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { getPsychologistPath } from '../lib/slugs'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -286,7 +287,7 @@ export default function Reservar(){
       <div className="container py-6 sm:py-10">
         {/* Navegación de regreso */}
         <div className="mb-4">
-          <Link to={`/psicologos/${p.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-surface-muted hover:text-[#0E8C94] transition-colors">
+          <Link to={getPsychologistPath(p)} className="inline-flex items-center gap-1.5 text-sm font-medium text-surface-muted hover:text-[#0E8C94] transition-colors">
             <ArrowLeft size={16} aria-hidden="true" />
             <span>Volver al perfil de {p.nombre}</span>
           </Link>

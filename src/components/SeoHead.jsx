@@ -56,6 +56,7 @@ function upsertCanonical(href){
 export default function SeoHead({
   title,
   description,
+  keywords = null,
   canonicalPath,
   image = DEFAULT_IMAGE,
   type = 'website',
@@ -65,6 +66,9 @@ export default function SeoHead({
   useEffect(() => {
     const fullTitle = title || `${DEFAULT_SITE_NAME} — Psicología Clínica Presencial y Online`
     const desc = String(description || '').trim().slice(0, 165)
+    const keywordsValue = Array.isArray(keywords)
+      ? keywords.map((k) => String(k || '').trim()).filter(Boolean).join(', ')
+      : String(keywords || '').trim()
     const canonicalUrl = buildAbsoluteUrl(
       canonicalPath || (typeof window !== 'undefined' ? window.location.pathname : '/')
     )
@@ -74,6 +78,7 @@ export default function SeoHead({
 
     document.title = fullTitle
     upsertMeta('name', 'description', desc)
+    upsertMeta('name', 'keywords', keywordsValue)
     upsertMeta('name', 'robots', robotsValue)
     upsertCanonical(canonicalUrl)
 
@@ -106,7 +111,7 @@ export default function SeoHead({
     return () => {
       document.head.querySelectorAll('script[data-seo-ld="true"]').forEach((s) => s.remove())
     }
-  }, [title, description, canonicalPath, image, type, noIndex, jsonLd])
+  }, [title, description, keywords, canonicalPath, image, type, noIndex, jsonLd])
 
   return null
 }

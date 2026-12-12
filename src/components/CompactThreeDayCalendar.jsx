@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getPsychologistPath } from '../lib/slugs'
 import { DateTime } from 'luxon'
 import { ChevronLeft, ChevronRight, Building2, Video, CalendarDays } from 'lucide-react'
 import { useSlots } from '../hooks/useSlots'
@@ -169,7 +170,7 @@ export default function CompactThreeDayCalendar({ psicologo }){
                   {daySlots.length > 4 && (
                     <button
                       type="button"
-                      onClick={() => navigate(`/psicologos/${psicologo.slug || psicologo.id}`)}
+                      onClick={() => navigate(getPsychologistPath(psicologo))}
                       className="text-xs font-bold text-[#07595F] hover:underline pt-0.5 text-center"
                     >
                       +{daySlots.length - 4} más
