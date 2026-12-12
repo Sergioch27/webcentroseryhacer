@@ -37,17 +37,17 @@ export default function ScheduleGrid({
   const otherModality = modality === 'online' ? 'presencial' : 'online'
   const canSwitchModality = Boolean(onChangeModality && availableModalities.includes(otherModality))
 
-  // Consulta 14 días a partir de la semana actual (máx. 4 semanas adelante)
+  // Consulta única de 30 días desde hoy (máx. 4 semanas) para navegar al instante y localizar la fecha más cercana disponible
   const queryParams = useMemo(() => {
-    const start = today.plus({ days: weekOffset * 7 })
-    const end = start.plus({ days: 14 }).endOf('day')
+    const start = today
+    const end = start.plus({ days: 29 }).endOf('day')
     return {
       from: start.toISO(),
       to: end.toISO(),
       duration,
       modality,
     }
-  }, [today, weekOffset, duration, modality])
+  }, [today, duration, modality])
 
   const { data, isLoading, isFetching, error, refetch } = useSlots(psicologoUid, queryParams)
   const loadingSlots = isLoading || isFetching
@@ -124,7 +124,27 @@ export default function ScheduleGrid({
   const activeBlocked = blockedByDate.get(selectedDate) || []
   const periods = useMemo(() => groupByPeriod(activeSlots, displayTimezone), [activeSlots, displayTimezone])
 
-  // Verificar si hay horas en la semana siguiente dentro de los 14 días consultados
+  // Primera fecha disponible en los próximos 30 días (para salto directo)
+  const nearestAvailable = useMemo(() => {
+    const dates = Array.from(slotsByDate.keys()).sort()
+    if (!dates.length) return null
+    const firstIso = dates[0]
+    const dt = DateTime.fromISO(firstIso, { zone: displayTimezone }).setLocale('es')
+    const diffDays = Math.max(0, Math.round(dt.diff(today, 'days').days))
+    return {
+      isoDate: firstIso,
+      weekIndex: Math.min(4, Math.floor(diffDays / 7)),
+      label: dt.toFormat("ccc d 'de' LLL").replace('.', ''),
+    }
+  }, [slotsByDate, displayTimezone, today])
+
+  const jumpToNearestAvailable = () => {
+    if (!nearestAvailable) return
+    setWeekOffset(nearestAvailable.weekIndex)
+    setSelectedDate(nearestAvailable.isoDate)
+  }
+
+  // Verificar si hay horas en la semana siguiente dentro de los 30 días consultados
   const nextWeekHasSlots = useMemo(() => {
     const nextStart = today.plus({ days: (weekOffset + 1) * 7 })
     for (let i = 0; i < 7; i++){
@@ -285,16 +305,26 @@ export default function ScheduleGrid({
                 Selecciona otro día marcado con punto turquesa{weekOffset < 4 ? ', revisa la semana siguiente' : ''}{canSwitchModality ? ` o prueba cambiando a modalidad ${otherModality}` : ''}.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
+                {nearestAvailable && nearestAvailable.isoDate !== selectedDate && (
+                  <button
+                    type="button"
+                    onClick={jumpToNearestAvailable}
+                    className="btn btn-brand text-xs py-2 min-h-[36px]"
+                  >
+                    <CalendarDays size={14} aria-hidden="true" />
+                    <span>Ir a la fecha más cercana disponible ({nearestAvailable.label})</span>
+                  </button>
+                )}
                 {canSwitchModality && (
                   <button
                     type="button"
                     onClick={() => onChangeModality(otherModality)}
-                    className="btn btn-brand text-xs py-2 min-h-[36px] capitalize"
+                    className="btn btn-outline text-xs py-2 min-h-[36px] capitalize"
                   >
                     Probar en modalidad {otherModality}
                   </button>
                 )}
-                {weekOffset < 4 && (
+                {weekOffset < 4 && !nearestAvailable && (
                   <button
                     type="button"
                     onClick={() => setWeekOffset(w => Math.min(4, w + 1))}

@@ -46,12 +46,13 @@ export default function CompactThreeDayCalendar({ psicologo }){
     })
   }, [today, dayOffset])
 
+  // Consulta única de 30 días por modalidad: permite navegación instantánea y detectar la fecha más cercana disponible
   const queryParams = useMemo(() => ({
-    from: today.plus({ days: dayOffset }).toISO(),
-    to: today.plus({ days: dayOffset + 3 }).endOf('day').toISO(),
+    from: today.toISO(),
+    to: today.plus({ days: 29 }).endOf('day').toISO(),
     duration: defaultDur.duracionMin,
     modality: selectedModality,
-  }), [today, dayOffset, defaultDur.duracionMin, selectedModality])
+  }), [today, defaultDur.duracionMin, selectedModality])
 
   const { data, isLoading, isFetching, error } = useSlots(psicologo?.uid || psicologo?.id, queryParams)
   const loadingSlots = isLoading || isFetching
@@ -70,6 +71,27 @@ export default function CompactThreeDayCalendar({ psicologo }){
     }
     return map
   }, [data?.slots, displayTimezone])
+
+  // Primera fecha futura con disponibilidad dentro de los próximos 30 días
+  const nearestAvailable = useMemo(() => {
+    const dates = Array.from(slotsByDate.keys()).sort()
+    if (!dates.length) return null
+    const firstIso = dates[0]
+    const dt = DateTime.fromISO(firstIso, { zone: displayTimezone }).setLocale('es')
+    const diffDays = Math.max(0, Math.round(dt.diff(today, 'days').days))
+    return {
+      isoDate: firstIso,
+      diffDays,
+      label: dt.toFormat("ccc d LLL").replace('.', ''),
+    }
+  }, [slotsByDate, displayTimezone, today])
+
+  const visibleHasSlots = days.some(d => (slotsByDate.get(d.isoDate) || []).length > 0)
+
+  const jumpToNearestAvailable = () => {
+    if (!nearestAvailable) return
+    setDayOffset(Math.min(27, nearestAvailable.diffDays))
+  }
 
   const handleSelectSlot = (slot) => {
     setPsicologo(psicologo)
@@ -185,16 +207,28 @@ export default function CompactThreeDayCalendar({ psicologo }){
         })}
       </div>
 
-      {!loadingSlots && !error && days.every(d => (slotsByDate.get(d.isoDate) || []).length === 0) && (
-        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-surface-muted flex flex-wrap items-center justify-between gap-2">
-          <span>Sin horas <strong className="capitalize">{selectedModality}</strong> en estos 3 días.</span>
-          {offersOtherModality && (
+      {!loadingSlots && !error && !visibleHasSlots && (
+        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-[11px] text-surface-muted space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Sin horas <strong className="capitalize">{selectedModality}</strong> en estos 3 días.</span>
+            {offersOtherModality && (
+              <button
+                type="button"
+                onClick={() => setSelectedModality(otherModality)}
+                className="font-bold text-[#0D8E96] hover:underline capitalize"
+              >
+                Probar {otherModality} →
+              </button>
+            )}
+          </div>
+          {nearestAvailable && (
             <button
               type="button"
-              onClick={() => setSelectedModality(otherModality)}
-              className="font-bold text-[#0D8E96] hover:underline capitalize"
+              onClick={jumpToNearestAvailable}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand/10 border border-brand/35 px-2.5 py-1.5 text-xs font-bold text-[#07595F] hover:bg-brand hover:text-white transition"
             >
-              Probar {otherModality} →
+              <CalendarDays size={13} aria-hidden="true" />
+              <span>Ir a la fecha más cercana disponible ({nearestAvailable.label})</span>
             </button>
           )}
         </div>

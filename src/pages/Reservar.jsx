@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { DateTime } from 'luxon'
 import { getPsychologistPath } from '../lib/slugs'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -25,6 +26,7 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { usePsychologist } from '../hooks/usePsychologists'
+import { useSlots } from '../hooks/useSlots'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
 import TimezoneBanner from '../components/TimezoneBanner'
@@ -102,6 +104,42 @@ export default function Reservar(){
       }
     }
   }, [servicio, servicios, setServicio, isOutsideChile])
+
+  // Verificar anticipadamente si el profesional tiene horas habilitadas para FONASA (próximos 30 días)
+  const fonasaCheckParams = useMemo(() => {
+    const activeSrv = servicio || servicios[0]
+    if (!p?.uid && !p?.id) return null
+    if (!activeSrv) return null
+    const start = DateTime.now().setZone(displayTimezone).startOf('day')
+    return {
+      from: start.toISO(),
+      to: start.plus({ days: 29 }).endOf('day').toISO(),
+      duration: activeSrv.duracionMin,
+      modality: activeSrv.modalidad,
+      fonasa: true,
+    }
+  }, [p?.uid, p?.id, servicio, servicios, displayTimezone])
+
+  const {
+    data: fonasaCheckData,
+    isLoading: fonasaCheckLoading,
+    error: fonasaCheckError,
+  } = useSlots(fonasaCheckParams ? (p?.uid || p?.id) : null, fonasaCheckParams)
+
+  const fonasaChecked = Boolean(fonasaCheckParams && !fonasaCheckLoading && !fonasaCheckError)
+  const hasFonasaSlots = useMemo(() => {
+    if (!fonasaChecked) return true
+    const nowMs = Date.now()
+    return (fonasaCheckData?.slots || []).some((s) => Date.parse(s.start) > nowMs)
+  }, [fonasaChecked, fonasaCheckData?.slots])
+
+  // Si el profesional no tiene horas FONASA disponibles en esta modalidad, volver a Particular / Isapre
+  useEffect(() => {
+    if (fonasaChecked && !hasFonasaSlots && isFonasa) {
+      updatePaciente({ prevision: 'particular' })
+      setFechaHoraIso(null)
+    }
+  }, [fonasaChecked, hasFonasaSlots, isFonasa, updatePaciente, setFechaHoraIso])
 
   const handleSelectFonasaFile = (e) => {
     const file = e.target.files?.[0]
@@ -399,24 +437,40 @@ export default function Reservar(){
                   <button
                     type="button"
                     aria-pressed={isFonasa}
+                    disabled={fonasaChecked && !hasFonasaSlots}
                     onClick={() => {
+                      if (fonasaChecked && !hasFonasaSlots) return
                       if (!isFonasa) {
                         updatePaciente({ prevision: 'fonasa' })
                         setFechaHoraIso(null)
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
-                      isFonasa
-                        ? 'border-secondary bg-secondary/10 ring-1 ring-secondary/30'
-                        : 'border-surface-border bg-white hover:border-secondary/50'
+                      fonasaChecked && !hasFonasaSlots
+                        ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed opacity-75'
+                        : isFonasa
+                          ? 'border-secondary bg-secondary/10 ring-1 ring-secondary/30'
+                          : 'border-surface-border bg-white hover:border-secondary/50'
                     }`}
                   >
-                    <span className="h-9 w-9 rounded-lg bg-secondary/15 text-[#552691] flex items-center justify-center shrink-0">
+                    <span className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      fonasaChecked && !hasFonasaSlots
+                        ? 'bg-slate-200/80 text-slate-400'
+                        : 'bg-secondary/15 text-[#552691]'
+                    }`}>
                       <FileText size={17} aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-surface-fg">FONASA (Bono MLE)</div>
-                      <div className="text-[11px] text-surface-muted">Compra tu bono y adjúntalo aquí</div>
+                      <div className={`text-sm font-bold ${fonasaChecked && !hasFonasaSlots ? 'text-slate-500' : 'text-surface-fg'}`}>
+                        FONASA (Bono MLE)
+                      </div>
+                      <div className={`text-[11px] ${fonasaChecked && !hasFonasaSlots ? 'text-amber-700 font-semibold' : 'text-surface-muted'}`}>
+                        {fonasaCheckLoading
+                          ? 'Verificando horas FONASA…'
+                          : fonasaChecked && !hasFonasaSlots
+                            ? 'No hay horas FONASA disponibles'
+                            : 'Compra tu bono y adjúntalo aquí'}
+                      </div>
                     </div>
                   </button>
                 </div>
