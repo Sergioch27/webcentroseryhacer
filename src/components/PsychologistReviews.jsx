@@ -438,16 +438,19 @@ export default function PsychologistReviews({ psicologo }){
         </div>
       ) : (
         <div className="space-y-3">
-          {items.slice(0, visibleCount).map(rev => (
-            <article key={rev.id} className="rounded-2xl border border-surface-border/80 bg-white p-4 space-y-2.5">
+          {items.slice(0, visibleCount).map((rev, idx) => {
+            const authorLabel = String(rev?.authorLabel || rev?.authorInitials || 'Paciente verificado').trim() || 'Paciente verificado'
+            const initials = String(rev?.initials || authorLabel.slice(0, 2)).toUpperCase()
+            return (
+            <article key={rev?.id || `rev-${idx}`} className="rounded-2xl border border-surface-border/80 bg-white p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-full bg-brand/10 text-[#0B7A81] font-bold text-xs flex items-center justify-center shrink-0" aria-hidden="true">
-                    {rev.authorLabel === 'Paciente verificado' ? <ShieldCheck size={16} /> : (rev.initials || rev.authorLabel.slice(0, 2)).toUpperCase()}
+                    {authorLabel === 'Paciente verificado' ? <ShieldCheck size={16} /> : initials}
                   </div>
                   <div>
                     <div className="text-sm font-bold text-surface-fg flex flex-wrap items-center gap-1.5">
-                      <span>{rev.authorLabel}</span>
+                      <span>{authorLabel}</span>
                       {rev.verified && (
                         <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                           <ShieldCheck size={11} aria-hidden="true" />
@@ -490,7 +493,8 @@ export default function PsychologistReviews({ psicologo }){
                 </div>
               )}
             </article>
-          ))}
+            )
+          })}
 
           {(items.length > visibleCount || visibleCount > INITIAL_VISIBLE_REVIEWS) && (
             <div className="pt-2 flex flex-wrap items-center justify-center gap-2">

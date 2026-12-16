@@ -61,6 +61,7 @@ export default function Reservar(){
   const [step, setStep] = useState(() => (servicio && fechaHoraIso ? 3 : servicio ? 2 : 1))
   const [isPaying, setIsPaying] = useState(false)
   const [fonasaBonoFile, setFonasaBonoFile] = useState(null) // { fileName, mimeType, size, dataBase64 }
+  const [fonasaSlotNotice, setFonasaSlotNotice] = useState('')
   const [showFonasaGuide, setShowFonasaGuide] = useState(false)
   const [showFolioHelp, setShowFolioHelp] = useState(false)
   const { displayTimezone, isOutsideChile } = useTimezoneStore()
@@ -127,25 +128,53 @@ export default function Reservar(){
   } = useSlots(fonasaCheckParams ? (p?.uid || p?.id) : null, fonasaCheckParams)
 
   const fonasaChecked = Boolean(fonasaCheckParams && !fonasaCheckLoading && !fonasaCheckError)
-  const hasFonasaSlots = useMemo(() => {
-    if (!fonasaChecked) return true
+  const fonasaSlotTimestamps = useMemo(() => {
+    const set = new Set()
     const nowMs = Date.now()
-    return (fonasaCheckData?.slots || []).some((s) => Date.parse(s.start) > nowMs)
-  }, [fonasaChecked, fonasaCheckData?.slots])
+    for (const s of fonasaCheckData?.slots || []) {
+      const ts = Date.parse(s.start)
+      if (Number.isFinite(ts) && ts > nowMs) set.add(ts)
+    }
+    return set
+  }, [fonasaCheckData?.slots])
+  const hasFonasaSlots = !fonasaChecked || fonasaSlotTimestamps.size > 0
 
   // Si el profesional no tiene horas FONASA disponibles en esta modalidad, volver a Particular / Isapre
   useEffect(() => {
     if (fonasaChecked && !hasFonasaSlots && isFonasa) {
       updatePaciente({ prevision: 'particular' })
       setFechaHoraIso(null)
+      setFonasaSlotNotice('')
     }
   }, [fonasaChecked, hasFonasaSlots, isFonasa, updatePaciente, setFechaHoraIso])
+
+  // Si el paciente eligió FONASA y ya traía un horario previo: conservarlo si es elegible para FONASA;
+  // si NO es elegible, limpiarlo y guiar al Paso 2 con aviso claro.
+  useEffect(() => {
+    if (!isFonasa || !fonasaChecked || !hasFonasaSlots || !fechaHoraIso) return
+    const selectedTs = Date.parse(fechaHoraIso)
+    if (Number.isFinite(selectedTs) && !fonasaSlotTimestamps.has(selectedTs)) {
+      setFechaHoraIso(null)
+      setStep(2)
+      setFonasaSlotNotice('El horario seleccionado previamente no está habilitado para Bono FONASA. Selecciona un horario disponible para FONASA.')
+    }
+  }, [isFonasa, fonasaChecked, hasFonasaSlots, fechaHoraIso, fonasaSlotTimestamps, setFechaHoraIso])
 
   const handleSelectFonasaFile = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-    if (!allowed.includes(file.type)) {
+    const extMap = {
+      '.pdf': 'application/pdf',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    }
+    const lowerName = String(file.name || '').toLowerCase()
+    const matchedExt = Object.keys(extMap).find(ext => lowerName.endsWith(ext))
+    const resolvedMime = file.type || (matchedExt ? extMap[matchedExt] : '')
+    if (!allowed.includes(resolvedMime)) {
       showToast('Solo se aceptan archivos PDF, JPG, PNG o WebP.', 'error')
       e.target.value = ''
       return
@@ -161,7 +190,7 @@ export default function Reservar(){
       const base64 = resultStr.includes(',') ? resultStr.split(',')[1] : resultStr
       setFonasaBonoFile({
         fileName: file.name,
-        mimeType: file.type,
+        mimeType: resolvedMime,
         size: file.size,
         dataBase64: base64,
       })
@@ -176,8 +205,16 @@ export default function Reservar(){
     const errors = validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFile })
     if (Object.keys(errors).length){
       showToast(Object.values(errors)[0], 'error')
+      if (errors.fechaHoraIso) {
+        setStep(2)
+        if (isFonasa) {
+          setFonasaSlotNotice('Selecciona un horario habilitado para Bono FONASA antes de continuar.')
+        }
+        document.getElementById('paso-2')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
       return
     }
+    setFonasaSlotNotice('')
     setStep(4)
     document.getElementById('paso-4')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
@@ -416,7 +453,7 @@ export default function Reservar(){
                     onClick={() => {
                       if (isFonasa) {
                         updatePaciente({ prevision: 'particular' })
-                        setFechaHoraIso(null)
+                        setFonasaSlotNotice('')
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
@@ -442,7 +479,17 @@ export default function Reservar(){
                       if (fonasaChecked && !hasFonasaSlots) return
                       if (!isFonasa) {
                         updatePaciente({ prevision: 'fonasa' })
-                        setFechaHoraIso(null)
+                        if (fechaHoraIso && fonasaChecked) {
+                          const selectedTs = Date.parse(fechaHoraIso)
+                          if (Number.isFinite(selectedTs) && !fonasaSlotTimestamps.has(selectedTs)) {
+                            setFechaHoraIso(null)
+                            setStep(2)
+                            setFonasaSlotNotice('Selecciona un horario habilitado para Bono FONASA.')
+                            document.getElementById('paso-2')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                          } else {
+                            setFonasaSlotNotice('')
+                          }
+                        }
                       }
                     }}
                     className={`p-3 rounded-xl border text-left transition flex items-center gap-3 ${
@@ -561,6 +608,12 @@ export default function Reservar(){
                   <p className="text-xs text-surface-muted">Los días con horas libres aparecen destacados con un punto turquesa.</p>
                 </div>
               </div>
+              {fonasaSlotNotice && (
+                <div role="alert" className="mb-4 rounded-xl border border-secondary/35 bg-secondary/10 px-3.5 py-2.5 text-xs font-semibold text-[#552691] flex items-start gap-2">
+                  <AlertCircle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{fonasaSlotNotice}</span>
+                </div>
+              )}
               <SlotPicker
                 servicio={servicio}
                 psicologoUid={p.uid}
@@ -572,6 +625,7 @@ export default function Reservar(){
                     servicios.find(s => s.modalidad === nextModality)
                   if (match) {
                     setFechaHoraIso(null)
+                    setFonasaSlotNotice('')
                     setServicio(match)
                     setStep(2)
                   }
@@ -579,6 +633,7 @@ export default function Reservar(){
                 value={fechaHoraIso}
                 onChange={(v) => {
                   setFechaHoraIso(v)
+                  if (v) setFonasaSlotNotice('')
                   setStep(v ? 3 : 2)
                 }}
               />

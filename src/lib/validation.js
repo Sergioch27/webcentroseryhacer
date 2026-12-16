@@ -1,6 +1,11 @@
 export function required(v){ return v != null && String(v).trim() !== '' }
 export function isEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'')) }
-export function isPhone(v){ return /^[0-9+\-()\s]{6,}$/.test(String(v||'')) }
+export function isPhone(v){
+  const raw = String(v || '').trim()
+  if (!/^[0-9+\-()\s]{7,20}$/.test(raw)) return false
+  const digits = raw.replace(/\D/g, '')
+  return digits.length >= 7 && digits.length <= 15
+}
 
 export function cleanRut(raw = ''){
   return String(raw || '').replace(/[^0-9kK]/g, '').toUpperCase().slice(0, 9)

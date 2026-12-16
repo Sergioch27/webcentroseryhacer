@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
 import Toast from './components/Toast'
+import ErrorBoundary from './components/ErrorBoundary'
 
 const Reservar = lazy(() => import('./pages/Reservar'))
 const Confirmacion = lazy(() => import('./pages/Confirmacion'))
@@ -162,6 +163,7 @@ export default function App(){
       </a>
       <Header />
       <main id="main-content" className="flex-1">
+        <ErrorBoundary>
         <Suspense
           fallback={
             <div className="container py-16 text-center text-sm text-surface-muted" role="status">
@@ -198,6 +200,7 @@ export default function App(){
           />
         </Routes>
         </Suspense>
+        </ErrorBoundary>
       </main>
       <Footer />
       <Toast />
