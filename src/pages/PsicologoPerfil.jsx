@@ -13,6 +13,10 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
+  Share2,
+  MessageCircle,
+  Mail,
+  Check,
 } from 'lucide-react'
 import { usePsychologist, usePsychologists } from '../hooks/usePsychologists'
 import ReviewStars from '../components/ReviewStars'
@@ -21,6 +25,7 @@ import PsychologistReviews from '../components/PsychologistReviews'
 import PsychologistVideoSection from '../components/PsychologistVideoSection'
 import SeoHead, { buildAbsoluteUrl } from '../components/SeoHead'
 import Breadcrumbs, { buildBreadcrumbJsonLd } from '../components/Breadcrumbs'
+import { showToast } from '../components/Toast'
 import { toPeso } from '../lib/dates'
 import { getPsychologistPath, getPsychologistSlug } from '../lib/slugs'
 import { useBookingStore } from '../lib/store'
@@ -28,6 +33,14 @@ import { useTimezoneStore } from '../lib/timezoneStore'
 
 function getInitials(name = ''){
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'PS'
+}
+
+function buildWhatsappDigits(raw = ''){
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.length < 8) return ''
+  if (digits.length === 9 && digits.startsWith('9')) return `56${digits}`
+  if (digits.length === 8) return `569${digits}`
+  return digits
 }
 
 export default function PsicologoPerfil(){
@@ -39,6 +52,7 @@ export default function PsicologoPerfil(){
   const { isOutsideChile } = useTimezoneStore()
   const [imgError, setImgError] = useState(false)
   const [bioExpanded, setBioExpanded] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
 
   // Redirigir solo URLs antiguas (UID o slug sin prefijo) a la URL canónica con palabra clave
   const canonicalSlug = useMemo(() => (p ? getPsychologistSlug(p) : ''), [p])
@@ -288,6 +302,41 @@ export default function PsicologoPerfil(){
     ...(videoSchema ? [videoSchema] : []),
   ]
 
+  const handleShareProfile = async () => {
+    const shareTitle = `${p.nombre} | Centro Ser y Hacer`
+    const shareText = `Te comparto el perfil de ${p.nombre} en Centro Ser y Hacer`
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: shareTitle, text: shareText, url: canonicalUrl })
+        return
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard?.writeText(canonicalUrl)
+      setLinkCopied(true)
+      showToast('Enlace del perfil copiado para compartir', 'success')
+      setTimeout(() => setLinkCopied(false), 2500)
+    } catch {
+      showToast('No se pudo copiar el enlace automáticamente.', 'error')
+    }
+  }
+
+  const contactWhatsappRaw = p.whatsappContacto || p.contactoWhatsapp || p.whatsapp || ''
+  const contactWhatsappDigits = buildWhatsappDigits(contactWhatsappRaw)
+  const contactEmail = String(p.emailContacto || p.contactoEmail || '').trim()
+  const whatsappUrl = contactWhatsappDigits
+    ? `https://wa.me/${contactWhatsappDigits}?text=${encodeURIComponent(
+        `Hola ${p.nombre}, vi tu perfil en Centro Ser y Hacer y quisiera hacer una consulta antes de agendar.`
+      )}`
+    : ''
+  const mailtoUrl = contactEmail
+    ? `mailto:${encodeURIComponent(contactEmail)}?subject=${encodeURIComponent(
+        `Consulta desde Centro Ser y Hacer · ${p.nombre}`
+      )}`
+    : ''
+
   return (
     <div className="container py-6 sm:py-10">
       <SeoHead
@@ -329,9 +378,20 @@ export default function PsicologoPerfil(){
               )}
 
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B7A81] bg-brand/10 px-2.5 py-0.5 rounded-full">
-                  <ShieldCheck size={13} aria-hidden="true" />
-                  Profesional Centro Ser y Hacer
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B7A81] bg-brand/10 px-2.5 py-0.5 rounded-full">
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    Profesional Centro Ser y Hacer
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleShareProfile}
+                    aria-label={`Compartir perfil de ${p.nombre}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-white px-3 py-1 text-xs font-bold text-surface-fg hover:border-brand hover:text-[#0B7A81] transition shadow-xs"
+                  >
+                    {linkCopied ? <Check size={13} className="text-emerald-600" aria-hidden="true" /> : <Share2 size={13} className="text-brand" aria-hidden="true" />}
+                    <span>{linkCopied ? 'Enlace copiado' : 'Compartir'}</span>
+                  </button>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-surface-fg leading-tight">
                   {p.nombre}
@@ -408,6 +468,37 @@ export default function PsicologoPerfil(){
                 </div>
               )}
             </div>
+
+            {/* Contacto directo con el profesional (WhatsApp / Correo si los habilitó en su perfil) */}
+            {(whatsappUrl || mailtoUrl) && (
+              <div className="pt-4 border-t border-surface-border/70 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-surface-muted">
+                  ¿Tienes dudas antes de agendar? Contacta al profesional:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white px-3.5 py-2 text-xs font-bold shadow-xs transition"
+                    >
+                      <MessageCircle size={15} aria-hidden="true" />
+                      <span>Hablar por WhatsApp</span>
+                    </a>
+                  )}
+                  {mailtoUrl && (
+                    <a
+                      href={mailtoUrl}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-white hover:border-brand hover:text-[#0B7A81] text-surface-fg px-3.5 py-2 text-xs font-bold transition"
+                    >
+                      <Mail size={15} className="text-brand" aria-hidden="true" />
+                      <span>Escribir por correo</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Presentación personal compacta con "Ver más" (texto completo en DOM para SEO) */}
