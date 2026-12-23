@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Api, submitTransbankPostForm } from '../lib/api'
 import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
+import { safeHttpUrl } from '../lib/urlSafety'
 import { showToast } from '../components/Toast'
 import SeoHead from '../components/SeoHead'
 
@@ -320,7 +321,7 @@ export default function PagoResultado(){
           )}
 
           {/* Ficha de ingreso automática si es primera vez */}
-          {state === 'confirmed' && booking?.intakeUrl && (
+          {state === 'confirmed' && safeHttpUrl(booking?.intakeUrl) && (
             <div className="rounded-2xl bg-[#F5F0FC] border-2 border-[#A168DE]/45 p-4 sm:p-5 space-y-2.5">
               <div className="text-sm font-extrabold text-[#552691]">
                 Paso recomendado antes de tu primera consulta
@@ -329,9 +330,9 @@ export default function PagoResultado(){
                 Como es tu primera atención con <strong>{booking.psicologoNombre}</strong>, completa tu <strong>ficha de ingreso clínica</strong> para que tu psicólogo conozca tus antecedentes antes de la sesión.
               </p>
               <a
-                href={booking.intakeUrl}
+                href={safeHttpUrl(booking.intakeUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="btn bg-[#7C3AED] text-white hover:bg-[#6D28D9] text-xs sm:text-sm"
               >
                 Completar ficha de ingreso ahora
@@ -376,15 +377,15 @@ export default function PagoResultado(){
               </button>
             )}
 
-            {state === 'confirmed' && booking?.meetingUrl && (
-              <a href={booking.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-brand">
+            {state === 'confirmed' && safeHttpUrl(booking?.meetingUrl) && (
+              <a href={safeHttpUrl(booking.meetingUrl)} target="_blank" rel="noopener noreferrer" className="btn btn-brand">
                 <Video size={16} aria-hidden="true" />
                 Abrir sala Google Meet
               </a>
             )}
 
-            {state === 'confirmed' && booking?.googleCalendarUrl && (
-              <a href={booking.googleCalendarUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
+            {state === 'confirmed' && safeHttpUrl(booking?.googleCalendarUrl) && (
+              <a href={safeHttpUrl(booking.googleCalendarUrl)} target="_blank" rel="noopener noreferrer" className="btn btn-outline">
                 <CalendarPlus size={16} aria-hidden="true" />
                 Guardar en Google Calendar
               </a>

@@ -19,6 +19,7 @@ import {
 import { Api, submitTransbankPostForm } from '../lib/api'
 import SlotPicker from '../components/SlotPicker'
 import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
+import { safeHttpUrl } from '../lib/urlSafety'
 import { showToast } from '../components/Toast'
 import SeoHead from '../components/SeoHead'
 
@@ -264,7 +265,7 @@ export default function GestionarReserva(){
           </dl>
 
           {/* Ficha de ingreso si es paciente de primera vez */}
-          {isConfirmed && booking.intakeUrl && (
+          {isConfirmed && safeHttpUrl(booking.intakeUrl) && (
             <div className="rounded-2xl bg-[#F5F0FC] border-2 border-[#A168DE]/45 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="text-sm font-extrabold text-[#552691]">Ficha de ingreso clínica (primera vez)</div>
@@ -273,9 +274,9 @@ export default function GestionarReserva(){
                 </p>
               </div>
               <a
-                href={booking.intakeUrl}
+                href={safeHttpUrl(booking.intakeUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="btn bg-[#7C3AED] text-white hover:bg-[#6D28D9] text-xs sm:text-sm shrink-0"
               >
                 Completar ficha de ingreso
@@ -285,8 +286,8 @@ export default function GestionarReserva(){
 
           {/* Acciones */}
           <div className="flex flex-wrap items-center gap-3">
-            {isConfirmed && booking.meetingUrl && (
-              <a href={booking.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-brand">
+            {isConfirmed && safeHttpUrl(booking.meetingUrl) && (
+              <a href={safeHttpUrl(booking.meetingUrl)} target="_blank" rel="noopener noreferrer" className="btn btn-brand">
                 <Video size={16} aria-hidden="true" />
                 Unirse a Google Meet
               </a>
@@ -315,8 +316,8 @@ export default function GestionarReserva(){
               </button>
             )}
 
-            {isConfirmed && booking.googleCalendarUrl && (
-              <a href={booking.googleCalendarUrl} target="_blank" rel="noreferrer" className="btn btn-outline">
+            {isConfirmed && safeHttpUrl(booking.googleCalendarUrl) && (
+              <a href={safeHttpUrl(booking.googleCalendarUrl)} target="_blank" rel="noopener noreferrer" className="btn btn-outline">
                 <CalendarPlus size={16} aria-hidden="true" />
                 Guardar en Google Calendar
               </a>
