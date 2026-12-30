@@ -244,7 +244,7 @@ export default function GestionarReserva(){
                 <dd className="font-bold text-surface-fg mt-0.5">{booking.pacienteNombre}</dd>
               </div>
             )}
-            {booking.tariffSummary && booking.tipoPago !== 'fonasa' ? (
+            {booking.tariffSummary?.adjustment > 0 && booking.tipoPago !== 'fonasa' ? (
               <div className="sm:col-span-2 lg:col-span-3 rounded-xl bg-white/90 border border-[#13B0B9]/25 p-3.5">
                 <TariffBreakdown
                   quote={booking.tariffSummary}

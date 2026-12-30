@@ -1,81 +1,110 @@
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Api } from '../lib/api'
-import { useAuthStore } from '../lib/authStore'
+import { isEmail, isValidChileanRut, cleanRut } from '../lib/validation'
 import { normalizeTariffQuote } from '../lib/tariffHelpers'
 
+const DEFAULT_DEBOUNCE_MS = 450
+
 /**
- * Solicita una cotización privada autorizada al backend para un consultante autenticado.
- * - No se ejecuta para visitantes anónimos ni para reservas FONASA (Bono MLE).
- * - staleTime: 0 y gcTime: 0 para no cachear tarifas privadas entre sesiones o usuarios.
- * - Refresca automáticamente al cambiar profesional, modalidad, duración, horario o sesión.
+ * Cotización dinámica sin inicio de sesión (correo + RUT válidos).
+ * - Solo consulta cuando medio de pago es Particular/Isapre (enabled=true),
+ *   existe profesional + modalidad y tanto el correo como el RUT son válidos.
+ * - Aplica debounce (~450ms) para evitar llamadas por cada tecla, con soporte
+ *   de disparo inmediato al salir del campo (flushKey en onBlur).
+ * - Si cambia correo, RUT, modalidad, duración o profesional, descarta el quoteId
+ *   anterior inmediatamente (staleTime: 0, gcTime: 0) y vuelve a cotizar.
  */
 export function usePrivateTariffQuote({
   psicologoUid,
   modalidad,
   duracionMin,
-  fechaHoraIso = null,
+  pacienteEmail = '',
+  pacienteRut = '',
   serviceKey = 'psicoterapia_individual',
   enabled = true,
+  debounceMs = DEFAULT_DEBOUNCE_MS,
+  flushKey = 0,
 }) {
-  const user = useAuthStore((s) => s.user)
-  const getIdToken = useAuthStore((s) => s.getIdToken)
+  const normalizedEmail = String(pacienteEmail || '').trim().toLowerCase()
+  const normalizedRut = cleanRut(pacienteRut || '')
+  const inputsValid = Boolean(
+    enabled &&
+      psicologoUid &&
+      modalidad &&
+      isEmail(normalizedEmail) &&
+      isValidChileanRut(pacienteRut)
+  )
 
-  const canQuery = Boolean(enabled && user?.uid && psicologoUid && modalidad)
+  const [debouncedIdentity, setDebouncedIdentity] = useState(() =>
+    inputsValid ? { email: normalizedEmail, rut: normalizedRut } : null
+  )
 
-  return useQuery({
+  useEffect(() => {
+    if (!inputsValid) {
+      setDebouncedIdentity(null)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setDebouncedIdentity({ email: normalizedEmail, rut: normalizedRut })
+    }, debounceMs)
+    return () => clearTimeout(timer)
+  }, [inputsValid, normalizedEmail, normalizedRut, debounceMs])
+
+  // Si el usuario sale del campo (onBlur), actualizar inmediatamente sin esperar el debounce
+  useEffect(() => {
+    if (flushKey > 0 && inputsValid) {
+      setDebouncedIdentity({ email: normalizedEmail, rut: normalizedRut })
+    }
+  }, [flushKey, inputsValid, normalizedEmail, normalizedRut])
+
+  const identityMatchesCurrent = Boolean(
+    inputsValid &&
+      debouncedIdentity &&
+      debouncedIdentity.email === normalizedEmail &&
+      debouncedIdentity.rut === normalizedRut
+  )
+
+  const query = useQuery({
     queryKey: [
       'private-tariff-quote',
-      user?.uid || 'anon',
       psicologoUid || '',
       modalidad || '',
       Number(duracionMin) || 50,
       serviceKey,
-      fechaHoraIso || '',
+      debouncedIdentity?.email || '',
+      debouncedIdentity?.rut || '',
     ],
-    enabled: canQuery,
+    enabled: identityMatchesCurrent,
     staleTime: 0,
     gcTime: 0,
     retry: 1,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      let idToken = await getIdToken(false)
-      if (!idToken) {
-        idToken = await getIdToken(true)
+      const raw = await Api.quotePrivateTariff({
+        psicologoUid,
+        modalidad,
+        duracionMin,
+        serviceKey,
+        pacienteEmail: debouncedIdentity.email,
+        pacienteRut: debouncedIdentity.rut,
+      })
+      const normalized = normalizeTariffQuote(raw)
+      if (!normalized || !normalized.quoteId) {
+        throw new Error('La respuesta tarifaria del servidor no es válida.')
       }
-      try {
-        const raw = await Api.quotePrivateTariff({
-          psicologoUid,
-          modalidad,
-          duracionMin,
-          serviceKey,
-          idToken,
-        })
-        const normalized = normalizeTariffQuote(raw)
-        if (!normalized || !normalized.quoteId) {
-          throw new Error('La respuesta tarifaria del servidor no es válida.')
-        }
-        return normalized
-      } catch (err) {
-        // Si el token expiró justo antes de la llamada, intentar 1 refresh silencioso
-        if (err?.status === 401) {
-          const freshToken = await getIdToken(true)
-          if (freshToken && freshToken !== idToken) {
-            const retryRaw = await Api.quotePrivateTariff({
-              psicologoUid,
-              modalidad,
-              duracionMin,
-              serviceKey,
-              idToken: freshToken,
-            })
-            const normalized = normalizeTariffQuote(retryRaw)
-            if (!normalized || !normalized.quoteId) {
-              throw new Error('La respuesta tarifaria del servidor no es válida.')
-            }
-            return normalized
-          }
-        }
-        throw err
-      }
+      return normalized
     },
   })
+
+  // Si el usuario editó correo/RUT y aún está dentro del debounce, no exponer el quoteId anterior
+  const activeQuote = identityMatchesCurrent ? (query.data || null) : null
+  const isWaitingDebounce = inputsValid && !identityMatchesCurrent
+
+  return {
+    ...query,
+    data: activeQuote,
+    isDebouncing: isWaitingDebounce,
+    inputsValid,
+  }
 }

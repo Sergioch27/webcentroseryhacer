@@ -234,12 +234,12 @@ test('10. Falla de API tarifaria (503) clasifica como error controlado fail-clos
   assert.ok(classified.message.length > 10)
 })
 
-test('11. Aislamiento entre pacientes (403 QUOTE_OWNER_MISMATCH) entrega mensaje controlado', () => {
+test('11. Cambio o discrepancia de correo/RUT (403 QUOTE_OWNER_MISMATCH) dispara recotización controlada', () => {
   const err403 = Object.assign(new Error('Forbidden'), { status: 403, code: 'QUOTE_OWNER_MISMATCH' })
   const classified = classifyTariffError(err403)
   assert.equal(classified.kind, 'QUOTE_OWNER_MISMATCH')
-  assert.equal(classified.shouldRequote, false)
-  assert.match(classified.message, /correo|sesión/i)
+  assert.equal(classified.shouldRequote, true)
+  assert.match(classified.message, /correo|rut/i)
 })
 
 test('12. Proyección pública jamás expone porcentajes Centro, honorarios ni retenciones', () => {

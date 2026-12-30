@@ -166,18 +166,26 @@ export const Api = {
     const qs = buildQueryString({ from, to, duration, modality: cleanModality, fonasa: fonasaParam })
     return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
   },
-  async quotePrivateTariff({ psicologoUid, modalidad, duracionMin, serviceKey = 'psicoterapia_individual', idToken }){
+  async quotePrivateTariff({
+    psicologoUid,
+    modalidad,
+    duracionMin,
+    pacienteEmail,
+    pacienteRut,
+    serviceKey = 'psicoterapia_individual',
+  }){
     if (!psicologoUid) throw new Error('Identificador de profesional requerido.')
-    if (!idToken) {
-      const err = new Error('Debes iniciar sesión para consultar tu tarifa autorizada.')
-      err.status = 401
+    const cleanEmail = String(pacienteEmail || '').trim().toLowerCase()
+    const cleanRut = String(pacienteRut || '').trim()
+    if (!cleanEmail || !cleanRut) {
+      const err = new Error('Ingresa tu correo electrónico y RUT para verificar tu tarifa.')
+      err.status = 400
       throw err
     }
     const cleanModality = modalidad ? normalizeModalidades(modalidad)[0] : 'online'
     const data = await http('/api/public/tarifas/cotizar', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${idToken}`,
         'Cache-Control': 'no-store',
       },
       body: JSON.stringify({
@@ -185,6 +193,8 @@ export const Api = {
         serviceKey,
         modalidad: cleanModality,
         duracionMin: Number(duracionMin) || 50,
+        pacienteEmail: cleanEmail,
+        pacienteRut: cleanRut,
       }),
     })
     return data?.quote || data

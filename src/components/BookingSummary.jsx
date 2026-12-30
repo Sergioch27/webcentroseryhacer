@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Video, Building2, ShieldCheck, CheckCircle2 } from 'lucide-react'
+import { CalendarDays, Clock, Video, Building2, ShieldCheck, CheckCircle2, Loader2 } from 'lucide-react'
 import { CHILE_TZ, formatDate, formatTime, addMinutes, getTimezoneLabel } from '../lib/dates'
 import { useTimezoneStore } from '../lib/timezoneStore'
 import TariffBreakdown from './TariffBreakdown'
@@ -16,7 +16,6 @@ export default function BookingSummary({
   tariffLoading = false,
   tariffError = '',
   onRetryTariff = null,
-  isAuthenticated = false,
 }){
   const { displayTimezone } = useTimezoneStore()
   if (!psicologo) return null
@@ -26,19 +25,17 @@ export default function BookingSummary({
   const isPresencial = servicio?.modalidad === 'presencial'
   const showChileRef = displayTimezone !== CHILE_TZ && fechaHoraIso && fin
 
-  // Si no hay sesión autenticada, mostrar la tarifa pública del catálogo sin revelar ajustes privados.
-  // Si hay sesión autenticada, el backend es la única fuente de verdad (fail-closed si falla la cotización).
-  const displayQuote = isAuthenticated
-    ? tariffQuote
-    : (servicio?.precio
-        ? {
-            publicPrice: servicio.precio,
-            finalPrice: servicio.precio,
-            adjustment: 0,
-            tariffType: 'PUBLICA',
-            adjustmentLabel: null,
-          }
-        : null)
+  const fallbackPublicQuote = servicio?.precio
+    ? {
+        publicPrice: servicio.precio,
+        finalPrice: servicio.precio,
+        adjustment: 0,
+        tariffType: 'PUBLICA',
+        adjustmentLabel: null,
+      }
+    : null
+
+  const displayQuote = tariffQuote || fallbackPublicQuote
 
   return (
     <div className="space-y-4">
@@ -117,7 +114,7 @@ export default function BookingSummary({
       </dl>
 
       {/* Total / Medio de pago */}
-      <div className="pt-3 border-t border-surface-border/70">
+      <div className="pt-3 border-t border-surface-border/70 space-y-2">
         {isFonasa ? (
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-surface-muted">Medio de pago</span>
@@ -129,12 +126,23 @@ export default function BookingSummary({
             </div>
           </div>
         ) : (
-          <TariffBreakdown
-            quote={displayQuote}
-            loading={Boolean(isAuthenticated && servicio && tariffLoading)}
-            errorMessage={isAuthenticated && servicio ? tariffError : ''}
-            onRetry={onRetryTariff}
-          />
+          <>
+            <TariffBreakdown
+              quote={displayQuote}
+              errorMessage={tariffError}
+              onRetry={onRetryTariff}
+            />
+            {tariffLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-1.5 text-[11px] text-[#0B7A81]"
+              >
+                <Loader2 size={12} className="animate-spin shrink-0" aria-hidden="true" />
+                <span>Verificando valor de tu consulta…</span>
+              </div>
+            )}
+          </>
         )}
       </div>
 

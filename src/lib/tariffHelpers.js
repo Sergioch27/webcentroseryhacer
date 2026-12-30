@@ -155,8 +155,8 @@ export function classifyTariffError(err) {
   if (status === 403 || code === 'QUOTE_OWNER_MISMATCH') {
     return {
       kind: 'QUOTE_OWNER_MISMATCH',
-      shouldRequote: false,
-      message: 'El correo ingresado no coincide con tu sesión autenticada. Usa el mismo correo de tu cuenta o cierra sesión para continuar.',
+      shouldRequote: true,
+      message: 'El correo o RUT ingresado cambió respecto a la cotización anterior. Estamos actualizando tu tarifa.',
     }
   }
   if (status === 401) {

@@ -118,7 +118,7 @@ export default function Confirmacion(){
               {reserva.servicio?.modalidad} · {reserva.servicio?.duracionMin} min
             </dd>
           </div>
-          {reserva.tariffSummary && reserva.tipoPago !== 'fonasa' ? (
+          {reserva.tariffSummary?.adjustment > 0 && reserva.tipoPago !== 'fonasa' ? (
             <div className="sm:col-span-2 rounded-xl bg-white border border-surface-border p-3.5">
               <TariffBreakdown
                 quote={reserva.tariffSummary}
