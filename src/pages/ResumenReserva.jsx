@@ -49,12 +49,12 @@ export default function ResumenReserva(){
 
         <aside className="card p-6 space-y-4">
           <div>
-            <h2 className="text-lg font-semibold">Acceso a tus reservas</h2>
+            <h2 className="text-lg font-semibold">Gestión de tu cita</h2>
             <p className="text-sm text-surface-muted">
-              Por seguridad no almacenamos contraseñas en el navegador. Puedes consultar el estado de tu reserva desde el enlace de confirmación o en la sección Mi Cuenta.
+              Si necesitas modificar o cancelar tu horario, coordínalo directamente con tu psicólogo con al menos 24 horas de anticipación.
             </p>
           </div>
-          <Link to="/mi-cuenta" className="btn btn-brand w-full">Ir a Mi Cuenta</Link>
+          <Link to="/psicologos" className="btn btn-brand w-full">Volver al directorio</Link>
         </aside>
       </div>
     </div>

@@ -5,3 +5,6 @@ dist/
 .env.*.local
 artifacts/
 wordpress/
+
+client_secret_*.json
+*-firebase-adminsdk-*.json
