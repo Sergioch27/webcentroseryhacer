@@ -6,6 +6,8 @@ import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
 import Toast from './components/Toast'
 import ErrorBoundary from './components/ErrorBoundary'
+import CookieConsent from './components/CookieConsent'
+import { openCookieSettings } from './lib/cookieConsent'
 
 const Reservar = lazy(() => import('./pages/Reservar'))
 const Confirmacion = lazy(() => import('./pages/Confirmacion'))
@@ -144,10 +146,17 @@ function Footer(){
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-semibold text-surface-muted">
           <p>© {new Date().getFullYear()} Centro Ser y Hacer · Todos los derechos reservados.</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <Link to="/terminos" className="hover:text-[#0B7C84] transition-colors">Términos</Link>
             <Link to="/privacidad" className="hover:text-[#0B7C84] transition-colors">Privacidad</Link>
             <Link to="/ayuda" className="hover:text-[#0B7C84] transition-colors">Ayuda</Link>
+            <button
+              type="button"
+              onClick={openCookieSettings}
+              className="hover:text-[#0B7C84] transition-colors underline underline-offset-2"
+            >
+              Configurar cookies
+            </button>
           </div>
         </div>
       </div>
@@ -204,6 +213,7 @@ export default function App(){
       </main>
       <Footer />
       <Toast />
+      <CookieConsent />
     </div>
   )
 }
