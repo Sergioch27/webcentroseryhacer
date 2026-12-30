@@ -96,6 +96,7 @@ function getOrCreateIdempotencyKey(payload){
     payload.servicio?.modalidad,
     payload.servicio?.duracionMin,
     payload.pacienteEmail,
+    payload.quoteId || '',
   ])
   try {
     const raw = sessionStorage.getItem('syhBookingIdemp')
@@ -164,6 +165,29 @@ export const Api = {
     }
     const qs = buildQueryString({ from, to, duration, modality: cleanModality, fonasa: fonasaParam })
     return http(`/api/public/psicologos/${encodeURIComponent(psicologoUid)}/slots${qs}`, { method: 'GET' })
+  },
+  async quotePrivateTariff({ psicologoUid, modalidad, duracionMin, serviceKey = 'psicoterapia_individual', idToken }){
+    if (!psicologoUid) throw new Error('Identificador de profesional requerido.')
+    if (!idToken) {
+      const err = new Error('Debes iniciar sesión para consultar tu tarifa autorizada.')
+      err.status = 401
+      throw err
+    }
+    const cleanModality = modalidad ? normalizeModalidades(modalidad)[0] : 'online'
+    const data = await http('/api/public/tarifas/cotizar', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        'Cache-Control': 'no-store',
+      },
+      body: JSON.stringify({
+        psicologoUid,
+        serviceKey,
+        modalidad: cleanModality,
+        duracionMin: Number(duracionMin) || 50,
+      }),
+    })
+    return data?.quote || data
   },
   async createBooking(payload){
     if (patientBaseURL) {

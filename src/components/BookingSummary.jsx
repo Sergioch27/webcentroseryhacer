@@ -1,12 +1,23 @@
 import { CalendarDays, Clock, Video, Building2, ShieldCheck, CheckCircle2 } from 'lucide-react'
-import { CHILE_TZ, formatDate, formatTime, toPeso, addMinutes, getTimezoneLabel } from '../lib/dates'
+import { CHILE_TZ, formatDate, formatTime, addMinutes, getTimezoneLabel } from '../lib/dates'
 import { useTimezoneStore } from '../lib/timezoneStore'
+import TariffBreakdown from './TariffBreakdown'
 
 function getInitials(name = ''){
   return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'PS'
 }
 
-export default function BookingSummary({ psicologo, servicio, fechaHoraIso, isFonasa = false }){
+export default function BookingSummary({
+  psicologo,
+  servicio,
+  fechaHoraIso,
+  isFonasa = false,
+  tariffQuote = null,
+  tariffLoading = false,
+  tariffError = '',
+  onRetryTariff = null,
+  isAuthenticated = false,
+}){
   const { displayTimezone } = useTimezoneStore()
   if (!psicologo) return null
   const fin = fechaHoraIso && servicio?.duracionMin
@@ -14,6 +25,20 @@ export default function BookingSummary({ psicologo, servicio, fechaHoraIso, isFo
     : null
   const isPresencial = servicio?.modalidad === 'presencial'
   const showChileRef = displayTimezone !== CHILE_TZ && fechaHoraIso && fin
+
+  // Si no hay sesión autenticada, mostrar la tarifa pública del catálogo sin revelar ajustes privados.
+  // Si hay sesión autenticada, el backend es la única fuente de verdad (fail-closed si falla la cotización).
+  const displayQuote = isAuthenticated
+    ? tariffQuote
+    : (servicio?.precio
+        ? {
+            publicPrice: servicio.precio,
+            finalPrice: servicio.precio,
+            adjustment: 0,
+            tariffType: 'PUBLICA',
+            adjustmentLabel: null,
+          }
+        : null)
 
   return (
     <div className="space-y-4">
@@ -92,21 +117,24 @@ export default function BookingSummary({ psicologo, servicio, fechaHoraIso, isFo
       </dl>
 
       {/* Total / Medio de pago */}
-      <div className="pt-3 border-t border-surface-border/70 flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-surface-muted">
-          {isFonasa ? 'Medio de pago' : 'Total a pagar'}
-        </span>
+      <div className="pt-3 border-t border-surface-border/70">
         {isFonasa ? (
-          <div className="text-right">
-            <span className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/40 px-2.5 py-0.5 text-xs font-bold">
-              Bono FONASA (MLE)
-            </span>
-            <div className="text-[11px] text-surface-muted mt-0.5">Valor según tu tramo en Mi Fonasa</div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-surface-muted">Medio de pago</span>
+            <div className="text-right">
+              <span className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/40 px-2.5 py-0.5 text-xs font-bold">
+                Bono FONASA (MLE)
+              </span>
+              <div className="text-[11px] text-surface-muted mt-0.5">Valor según tu tramo en Mi Fonasa</div>
+            </div>
           </div>
         ) : (
-          <span className="text-xl font-extrabold text-surface-fg">
-            {servicio?.precio ? toPeso(servicio.precio) : '—'}
-          </span>
+          <TariffBreakdown
+            quote={displayQuote}
+            loading={Boolean(isAuthenticated && servicio && tariffLoading)}
+            errorMessage={isAuthenticated && servicio ? tariffError : ''}
+            onRetry={onRetryTariff}
+          />
         )}
       </div>
 

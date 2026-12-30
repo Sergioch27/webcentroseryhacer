@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Api } from '../lib/api'
 import { icsFromBooking, formatDate, formatTime, toPeso } from '../lib/dates'
+import TariffBreakdown from '../components/TariffBreakdown'
 
 export default function Confirmacion(){
   const { reservaId } = useParams()
@@ -117,12 +118,20 @@ export default function Confirmacion(){
               {reserva.servicio?.modalidad} · {reserva.servicio?.duracionMin} min
             </dd>
           </div>
-          {reserva.monto > 0 && (
+          {reserva.tariffSummary && reserva.tipoPago !== 'fonasa' ? (
+            <div className="sm:col-span-2 rounded-xl bg-white border border-surface-border p-3.5">
+              <TariffBreakdown
+                quote={reserva.tariffSummary}
+                compact
+                totalLabelOverride="Total pagado"
+              />
+            </div>
+          ) : reserva.monto > 0 ? (
             <div>
               <dt className="text-xs text-surface-muted">Monto pagado</dt>
               <dd className="font-extrabold text-surface-fg mt-0.5">{toPeso(reserva.monto)}</dd>
             </div>
-          )}
+          ) : null}
           {reserva.payment?.authorizationCode && (
             <div>
               <dt className="text-xs text-surface-muted">Código autorización Webpay</dt>

@@ -22,6 +22,7 @@ import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
 import { safeHttpUrl } from '../lib/urlSafety'
 import { showToast } from '../components/Toast'
 import SeoHead from '../components/SeoHead'
+import TariffBreakdown from '../components/TariffBreakdown'
 
 export default function GestionarReserva(){
   const { reservaId } = useParams()
@@ -243,13 +244,23 @@ export default function GestionarReserva(){
                 <dd className="font-bold text-surface-fg mt-0.5">{booking.pacienteNombre}</dd>
               </div>
             )}
-            <div>
-              <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
-              <dd className="font-extrabold text-surface-fg mt-0.5">
-                {toPeso(booking.monto)}
-                {booking.paymentStatus === 'aprobado' ? ' (Pagado)' : ''}
-              </dd>
-            </div>
+            {booking.tariffSummary && booking.tipoPago !== 'fonasa' ? (
+              <div className="sm:col-span-2 lg:col-span-3 rounded-xl bg-white/90 border border-[#13B0B9]/25 p-3.5">
+                <TariffBreakdown
+                  quote={booking.tariffSummary}
+                  compact
+                  totalLabelOverride={booking.paymentStatus === 'aprobado' ? 'Total pagado' : 'Total a pagar'}
+                />
+              </div>
+            ) : (
+              <div>
+                <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
+                <dd className="font-extrabold text-surface-fg mt-0.5">
+                  {toPeso(booking.monto)}
+                  {booking.paymentStatus === 'aprobado' ? ' (Pagado)' : ''}
+                </dd>
+              </div>
+            )}
             {booking.ubicacion && booking.servicio?.modalidad === 'presencial' && (
               <div>
                 <dt className="text-xs font-semibold text-surface-muted">Ubicación</dt>

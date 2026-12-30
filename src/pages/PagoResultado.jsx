@@ -23,6 +23,7 @@ import { formatDate, formatTime, icsFromBooking, toPeso } from '../lib/dates'
 import { safeHttpUrl } from '../lib/urlSafety'
 import { showToast } from '../components/Toast'
 import SeoHead from '../components/SeoHead'
+import TariffBreakdown from '../components/TariffBreakdown'
 
 const MAX_POLL_ATTEMPTS = 15
 
@@ -298,13 +299,27 @@ export default function PagoResultado(){
                   {booking.servicio?.modalidad} · {booking.servicio?.duracionMin} min
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
-                <dd className="font-extrabold text-surface-fg mt-0.5">
-                  {toPeso(booking.monto)}
-                  {booking.payment?.modo === 'INTEGRACION' ? ' (Ambiente de pruebas)' : ''}
-                </dd>
-              </div>
+              {booking.tariffSummary && booking.tipoPago !== 'fonasa' ? (
+                <div className="sm:col-span-2 rounded-xl bg-white/90 border border-[#13B0B9]/25 p-3.5">
+                  <TariffBreakdown
+                    quote={booking.tariffSummary}
+                    compact
+                    totalLabelOverride={
+                      booking.paymentStatus === 'aprobado'
+                        ? (booking.payment?.modo === 'INTEGRACION' ? 'Total pagado (Ambiente de pruebas)' : 'Total pagado')
+                        : 'Total a pagar'
+                    }
+                  />
+                </div>
+              ) : (
+                <div>
+                  <dt className="text-xs font-semibold text-surface-muted">Monto</dt>
+                  <dd className="font-extrabold text-surface-fg mt-0.5">
+                    {toPeso(booking.monto)}
+                    {booking.payment?.modo === 'INTEGRACION' ? ' (Ambiente de pruebas)' : ''}
+                  </dd>
+                </div>
+              )}
               {booking.payment?.authorizationCode && (
                 <div>
                   <dt className="text-xs font-semibold text-surface-muted">Código autorización Webpay</dt>

@@ -24,18 +24,31 @@ import {
   X,
   AlertCircle,
   BookOpen,
+  LogIn,
+  LogOut,
+  UserCheck,
+  AlertTriangle,
 } from 'lucide-react'
 import { usePsychologist } from '../hooks/usePsychologists'
 import { useSlots } from '../hooks/useSlots'
+import { usePrivateTariffQuote } from '../hooks/usePrivateTariffQuote'
 import SlotPicker from '../components/SlotPicker'
 import BookingSummary from '../components/BookingSummary'
 import TimezoneBanner from '../components/TimezoneBanner'
 import SeoHead from '../components/SeoHead'
 import FonasaGuideModal, { CENTRO_RUT_FONASA } from '../components/FonasaGuideModal'
+import PatientAuthModal from '../components/PatientAuthModal'
 import ejemploBonoImg from '../assets/ejemplo-bono-fonasa.jpg'
 import { useBookingStore } from '../lib/store'
+import { useAuthStore } from '../lib/authStore'
 import { useTimezoneStore } from '../lib/timezoneStore'
 import { validateBooking, formatRut, isValidChileanRut } from '../lib/validation'
+import {
+  classifyTariffError,
+  formatClp,
+  hasQuotePriceChanged,
+  isQuoteExpired,
+} from '../lib/tariffHelpers'
 import { showToast } from '../components/Toast'
 import { toPeso, getTimezoneLabel } from '../lib/dates'
 import { Api, submitTransbankPostForm } from '../lib/api'
@@ -64,7 +77,13 @@ export default function Reservar(){
   const [fonasaSlotNotice, setFonasaSlotNotice] = useState('')
   const [showFonasaGuide, setShowFonasaGuide] = useState(false)
   const [showFolioHelp, setShowFolioHelp] = useState(false)
+  const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [priceChangeNotice, setPriceChangeNotice] = useState(null) // { previousPrice, nextPrice, quoteId }
   const { displayTimezone, isOutsideChile } = useTimezoneStore()
+  const authUser = useAuthStore((s) => s.user)
+  const authConfigured = useAuthStore((s) => s.configured)
+  const signOut = useAuthStore((s) => s.signOut)
+  const isAuthenticated = Boolean(authUser?.uid)
   const isFonasa = paciente?.prevision === 'fonasa'
   const rutEntered = Boolean(paciente?.rut && paciente.rut.trim().length > 0)
   const rutValid = isValidChileanRut(paciente?.rut)
@@ -72,6 +91,17 @@ export default function Reservar(){
   useEffect(() => {
     if (p) setPsicologo(p)
   }, [p, setPsicologo])
+
+  // Cuando el consultante inicia sesión, sincronizar su correo para que coincida con la cotización autorizada
+  useEffect(() => {
+    if (!authUser?.email) return
+    if (String(paciente?.email || '').trim().toLowerCase() !== authUser.email) {
+      updatePaciente({ email: authUser.email })
+    }
+    if (!paciente?.nombre && authUser.displayName) {
+      updatePaciente({ nombre: authUser.displayName })
+    }
+  }, [authUser?.email, authUser?.displayName, paciente?.email, paciente?.nombre, updatePaciente])
 
   const servicios = useMemo(() => {
     const duraciones = Array.isArray(p?.duraciones) && p.duraciones.length
@@ -126,6 +156,36 @@ export default function Reservar(){
     isLoading: fonasaCheckLoading,
     error: fonasaCheckError,
   } = useSlots(fonasaCheckParams ? (p?.uid || p?.id) : null, fonasaCheckParams)
+
+  // Cotización tarifaria centralizada (solo consultante autenticado + Particular/Isapre)
+  const shouldQuotePrivateTariff = Boolean(isAuthenticated && !isFonasa && p?.uid && servicio?.modalidad)
+  const {
+    data: tariffQuote,
+    isLoading: tariffQuoteLoading,
+    isFetching: tariffQuoteFetching,
+    error: tariffQuoteErrorObj,
+    refetch: refetchTariffQuote,
+  } = usePrivateTariffQuote({
+    psicologoUid: p?.uid || '',
+    modalidad: servicio?.modalidad || '',
+    duracionMin: servicio?.duracionMin || 50,
+    fechaHoraIso,
+    enabled: shouldQuotePrivateTariff,
+  })
+
+  const tariffErrorInfo = tariffQuoteErrorObj ? classifyTariffError(tariffQuoteErrorObj) : null
+  const tariffErrorMsg = tariffErrorInfo?.message || ''
+  const isTariffBusy = shouldQuotePrivateTariff && (tariffQuoteLoading || tariffQuoteFetching)
+  // Fail-closed: si está autenticado en Particular/Isapre, nunca pagar sin cotización válida del servidor
+  const hasValidPrivateTariff = !shouldQuotePrivateTariff || Boolean(tariffQuote?.quoteId && !tariffQuoteErrorObj)
+  const effectivePayAmount = shouldQuotePrivateTariff
+    ? (tariffQuote?.finalPrice ?? null)
+    : (servicio?.precio ?? null)
+
+  // Si cambia profesional, servicio, previsión o usuario, limpiar cualquier aviso pendiente de cambio de precio
+  useEffect(() => {
+    setPriceChangeNotice(null)
+  }, [p?.uid, servicio?.modalidad, servicio?.duracionMin, isFonasa, authUser?.uid])
 
   const fonasaChecked = Boolean(fonasaCheckParams && !fonasaCheckLoading && !fonasaCheckError)
   const fonasaSlotTimestamps = useMemo(() => {
@@ -226,16 +286,57 @@ export default function Reservar(){
       setStep(Math.max(step, 3))
       return
     }
+
+    // Fail-closed: si está autenticado en Particular/Isapre y falló la cotización, impedir pago
+    if (shouldQuotePrivateTariff) {
+      if (priceChangeNotice) {
+        showToast('Confirma el nuevo valor informado antes de continuar al pago.', 'error')
+        return
+      }
+      if (!tariffQuote?.quoteId || tariffQuoteErrorObj) {
+        showToast(
+          tariffErrorMsg || 'No pudimos verificar tu tarifa autorizada. Reintenta la cotización antes de pagar.',
+          'error'
+        )
+        return
+      }
+    }
+
+    let activeQuote = tariffQuote
     try {
       setIsPaying(true)
+
+      // Si la cotización venció antes de pagar, solicitar una nueva y exigir aceptación si cambió el precio
+      if (shouldQuotePrivateTariff && isQuoteExpired(activeQuote)) {
+        const refreshed = await refetchTariffQuote()
+        const freshQuote = refreshed?.data
+        if (!freshQuote?.quoteId) {
+          throw new Error('Tu cotización expiró y no pudimos actualizarla. Intenta nuevamente.')
+        }
+        if (hasQuotePriceChanged(activeQuote, freshQuote)) {
+          setPriceChangeNotice({
+            previousPrice: activeQuote.finalPrice,
+            nextPrice: freshQuote.finalPrice,
+            quoteId: freshQuote.quoteId,
+          })
+          showToast(
+            `Tu tarifa se actualizó a ${formatClp(freshQuote.finalPrice)}. Revisa y confirma el nuevo valor para continuar.`,
+            'error'
+          )
+          return
+        }
+        activeQuote = freshQuote
+      }
+
       const payload = {
         psicologoUid: psicologo.uid,
         pacienteNombre: paciente.nombre,
         pacienteRut: formatRut(paciente.rut),
-        pacienteEmail: paciente.email,
+        pacienteEmail: isAuthenticated && authUser?.email ? authUser.email : paciente.email,
         pacienteTel: paciente.tel,
         tipoPago: isFonasa ? 'fonasa' : 'particular',
         prevision: isFonasa ? 'fonasa' : 'particular',
+        ...(!isFonasa && activeQuote?.quoteId ? { quoteId: activeQuote.quoteId } : {}),
         ...(isFonasa && fonasaBonoFile
           ? {
               fonasaBono: {
@@ -288,6 +389,26 @@ export default function Reservar(){
       }
       throw new Error('No se recibió la URL de redirección de Webpay. Intenta nuevamente.')
     } catch (e) {
+      const classified = classifyTariffError(e)
+      if (shouldQuotePrivateTariff && classified.shouldRequote) {
+        const refreshed = await refetchTariffQuote().catch(() => null)
+        const freshQuote = refreshed?.data
+        if (freshQuote?.quoteId && activeQuote && hasQuotePriceChanged(activeQuote, freshQuote)) {
+          setPriceChangeNotice({
+            previousPrice: activeQuote.finalPrice,
+            nextPrice: freshQuote.finalPrice,
+            quoteId: freshQuote.quoteId,
+          })
+          showToast(
+            `El valor de tu sesión cambió a ${formatClp(freshQuote.finalPrice)}. Acepta el nuevo valor para continuar.`,
+            'error'
+          )
+          return
+        }
+        showToast(classified.message, 'error')
+        return
+      }
+
       const msg = e?.message || 'No se pudo iniciar el pago'
       const isSlotConflict =
         e?.status === 409 ||
@@ -350,7 +471,10 @@ export default function Reservar(){
     3: Object.keys(validateBooking({ servicio, fechaHoraIso, paciente, fonasaBonoFile })).length === 0,
     4: false,
   }
-  const canPay = step >= 4 && stepDone[3]
+  const canPay =
+    step >= 4 &&
+    stepDone[3] &&
+    (isFonasa || (!isTariffBusy && hasValidPrivateTariff && !priceChangeNotice))
 
   return (
     <div className="min-h-full">
@@ -391,6 +515,57 @@ export default function Reservar(){
           </div>
 
           <TimezoneBanner />
+
+          {/* Acceso opcional de consultante para verificar tarifa de continuidad o personalizada */}
+          {authConfigured && !isFonasa && (
+            <div className="rounded-2xl border border-brand/25 bg-[#F0FAFB] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {isAuthenticated ? (
+                <>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand/15 text-[#0B7A81] shrink-0">
+                      <UserCheck size={16} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 text-xs sm:text-sm">
+                      <span className="font-bold text-surface-fg">Sesión activa: </span>
+                      <span className="text-[#0B7A81] font-semibold truncate">{authUser.email}</span>
+                      <span className="block text-[11px] text-surface-muted">
+                        Tu tarifa se verifica automáticamente con el profesional seleccionado.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOut()
+                      setPriceChangeNotice(null)
+                      showToast('Sesión cerrada. Se mostrará la tarifa pública vigente.', 'success')
+                    }}
+                    className="btn btn-outline text-xs py-1.5 min-h-[34px] shrink-0"
+                  >
+                    <LogOut size={13} aria-hidden="true" />
+                    <span>Cambiar cuenta / Salir</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="text-xs sm:text-sm text-surface-fg leading-snug">
+                    <strong className="text-[#0B7A81]">¿Ya te atiendes en Centro Ser y Hacer?</strong>{' '}
+                    <span className="text-surface-muted">
+                      Inicia sesión para verificar si cuentas con tarifa de continuidad o personalizada con este profesional.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="btn btn-outline border-brand/40 text-[#0B7A81] hover:bg-brand/10 text-xs py-1.5 min-h-[36px] shrink-0"
+                  >
+                    <LogIn size={14} aria-hidden="true" />
+                    <span>Iniciar sesión</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Indicador de pasos */}
           <nav aria-label="Progreso de reserva" className="card p-3 sm:p-4">
@@ -566,8 +741,19 @@ export default function Reservar(){
                           <div className="inline-flex items-center rounded-full bg-[#EFE6FB] text-[#552691] border border-[#A168DE]/35 px-2.5 py-0.5 text-xs font-bold">
                             Bono FONASA
                           </div>
+                        ) : active && shouldQuotePrivateTariff && tariffQuote ? (
+                          <div>
+                            {tariffQuote.adjustment > 0 && (
+                              <div className="text-[11px] text-surface-muted line-through tabular-nums">
+                                {formatClp(tariffQuote.publicPrice)}
+                              </div>
+                            )}
+                            <div className="text-base font-extrabold text-surface-fg tabular-nums">
+                              {formatClp(tariffQuote.finalPrice)}
+                            </div>
+                          </div>
                         ) : (
-                          <div className="text-base font-extrabold text-surface-fg">{toPeso(s.precio)}</div>
+                          <div className="text-base font-extrabold text-surface-fg tabular-nums">{toPeso(s.precio)}</div>
                         )}
                         {active && <div className="text-[11px] font-semibold text-[#0B7A81] mt-0.5">Seleccionado</div>}
                       </div>
@@ -703,15 +889,21 @@ export default function Reservar(){
                 </div>
 
                 <div>
-                  <label htmlFor="pac-email" className="label">Correo electrónico</label>
+                  <label htmlFor="pac-email" className="label flex items-center justify-between gap-2">
+                    <span>Correo electrónico</span>
+                    {isAuthenticated && !isFonasa && (
+                      <span className="text-[11px] font-semibold text-[#0B7A81]">Vinculado a tu sesión</span>
+                    )}
+                  </label>
                   <div className="relative">
                     <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                     <input
                       id="pac-email"
                       type="email"
                       autoComplete="email"
-                      className="input pl-10"
-                      value={paciente.email}
+                      readOnly={Boolean(isAuthenticated && !isFonasa)}
+                      className={`input pl-10 ${isAuthenticated && !isFonasa ? 'bg-slate-50 text-slate-700 cursor-not-allowed' : ''}`}
+                      value={isAuthenticated && !isFonasa ? authUser.email : paciente.email}
                       onChange={e => updatePaciente({ email: e.target.value })}
                       placeholder="tucorreo@email.cl"
                     />
@@ -938,8 +1130,42 @@ export default function Reservar(){
                 </div>
               </div>
 
+              {priceChangeNotice && !isFonasa && (
+                <div role="alert" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2.5 text-xs sm:text-sm text-amber-950">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle size={17} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <div className="font-bold">Actualización de tarifa antes de pagar</div>
+                      <p className="text-amber-900 mt-0.5">
+                        Tu cotización anterior de <strong>{formatClp(priceChangeNotice.previousPrice)}</strong> venció y el nuevo valor autorizado es{' '}
+                        <strong>{formatClp(priceChangeNotice.nextPrice)}</strong>. Confirma si deseas continuar con este monto.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPriceChangeNotice(null)}
+                      className="btn btn-brand text-xs py-1.5 min-h-[36px]"
+                    >
+                      Aceptar nuevo valor ({formatClp(priceChangeNotice.nextPrice)})
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-2xl bg-[#FAFDFD] border border-surface-border p-4">
-                <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} isFonasa={isFonasa} />
+                <BookingSummary
+                  psicologo={p}
+                  servicio={servicio}
+                  fechaHoraIso={fechaHoraIso}
+                  isFonasa={isFonasa}
+                  isAuthenticated={isAuthenticated}
+                  tariffQuote={tariffQuote}
+                  tariffLoading={isTariffBusy}
+                  tariffError={tariffErrorMsg}
+                  onRetryTariff={() => refetchTariffQuote()}
+                />
               </div>
 
               <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -959,7 +1185,11 @@ export default function Reservar(){
                     ? (isFonasa ? 'Enviando reserva y bono...' : 'Iniciando pago seguro...')
                     : isFonasa
                       ? 'Confirmar reserva con bono FONASA'
-                      : `Pagar ${servicio?.precio ? toPeso(servicio.precio) : ''}`}
+                      : isTariffBusy
+                        ? 'Verificando tarifa…'
+                        : effectivePayAmount
+                          ? `Pagar ${formatClp(effectivePayAmount)}`
+                          : 'Continuar al pago'}
                 </button>
               </div>
             </div>
@@ -968,7 +1198,17 @@ export default function Reservar(){
           {/* Barra lateral fija con resumen */}
           <aside className="space-y-4 lg:sticky lg:top-24">
             <div className="card p-5">
-              <BookingSummary psicologo={p} servicio={servicio} fechaHoraIso={fechaHoraIso} isFonasa={isFonasa} />
+              <BookingSummary
+                psicologo={p}
+                servicio={servicio}
+                fechaHoraIso={fechaHoraIso}
+                isFonasa={isFonasa}
+                isAuthenticated={isAuthenticated}
+                tariffQuote={tariffQuote}
+                tariffLoading={isTariffBusy}
+                tariffError={tariffErrorMsg}
+                onRetryTariff={() => refetchTariffQuote()}
+              />
             </div>
             <div className="card p-4 bg-white text-xs text-surface-muted flex items-start gap-2.5">
               <ShieldCheck size={16} className="text-secondary shrink-0 mt-0.5" aria-hidden="true" />
@@ -983,6 +1223,11 @@ export default function Reservar(){
         open={showFonasaGuide}
         onClose={() => setShowFonasaGuide(false)}
         psicologo={p}
+      />
+      <PatientAuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialEmail={paciente?.email || ''}
       />
     </div>
   )

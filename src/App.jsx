@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { CalendarCheck, Menu, X, ShieldCheck, MapPin, Clock, Video, Building2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { CalendarCheck, Menu, X, ShieldCheck, MapPin, Clock, Video, Building2, UserCheck, LogIn } from 'lucide-react'
 import Home from './pages/Home'
 import Psicologos from './pages/Psicologos'
 import PsicologoPerfil from './pages/PsicologoPerfil'
@@ -8,6 +9,7 @@ import Toast from './components/Toast'
 import ErrorBoundary from './components/ErrorBoundary'
 import CookieConsent from './components/CookieConsent'
 import { openCookieSettings } from './lib/cookieConsent'
+import { onAuthSessionChanged, useAuthStore } from './lib/authStore'
 
 const Reservar = lazy(() => import('./pages/Reservar'))
 const Confirmacion = lazy(() => import('./pages/Confirmacion'))
@@ -24,6 +26,8 @@ const LOGO_URL = '/logo-centro-ser-y-hacer.png'
 function Header() {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const user = useAuthStore((s) => s.user)
+  const authConfigured = useAuthStore((s) => s.configured)
 
   const navClass = ({ isActive }) =>
     isActive
@@ -44,6 +48,16 @@ function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          {authConfigured && (
+            <Link
+              to="/mi-cuenta"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-white px-3 py-2 text-xs font-semibold text-surface-fg hover:border-brand/50 hover:text-[#0B7A81] transition-colors"
+              title={user ? `Sesión iniciada como ${user.email}` : 'Acceso para consultantes'}
+            >
+              {user ? <UserCheck size={15} className="text-[#0B7A81]" aria-hidden="true" /> : <LogIn size={15} className="text-surface-muted" aria-hidden="true" />}
+              <span className="max-w-[130px] truncate">{user ? 'Mi cuenta' : 'Ingresar'}</span>
+            </Link>
+          )}
           <Link
             to={location.pathname.startsWith('/reservar') ? location.pathname : '/psicologos'}
             className="btn btn-brand text-xs sm:text-sm px-3.5 sm:px-5"
@@ -68,6 +82,11 @@ function Header() {
           <NavLink to="/" end onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Inicio</NavLink>
           <NavLink to="/psicologos" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Directorio de psicólogos</NavLink>
           <NavLink to="/ayuda" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">Preguntas frecuentes</NavLink>
+          {authConfigured && (
+            <NavLink to="/mi-cuenta" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-surface-fg hover:bg-brand/5">
+              {user ? `Mi cuenta (${user.email})` : 'Ingresar a mi cuenta'}
+            </NavLink>
+          )}
         </nav>
       )}
     </header>
@@ -165,6 +184,17 @@ function Footer(){
 }
 
 export default function App(){
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    useAuthStore.getState().init()
+    const unsub = onAuthSessionChanged(() => {
+      // Al cambiar de usuario o cerrar sesión, purgar de inmediato cualquier cotización privada en memoria
+      queryClient.removeQueries({ queryKey: ['private-tariff-quote'] })
+    })
+    return unsub
+  }, [queryClient])
+
   return (
     <div className="min-h-full flex flex-col">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-white focus:font-semibold">
